@@ -5,6 +5,7 @@ import 'package:sidedeck/state/screen_brightness.dart';
 import 'package:sidedeck/state/admin.dart';
 import 'package:sidedeck/state/app_mode.dart';
 import 'package:sidedeck/state/expiry.dart';
+import 'package:sidedeck/ui/admin_dialog.dart';
 import 'package:sidedeck/ui/simple_view.dart';
 import 'package:sidedeck/state/avoids.dart';
 import 'package:sidedeck/debug/debug_log.dart';
@@ -80,7 +81,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ShazamWatcher.instance.start(_library);
     ScreenBrightness.load();
     AppMode.load();
-    Admin.load();
     Ratings.instance.load();
     _dj.addListener(_onDjChanged);
     _checkExpiry();
@@ -89,7 +89,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _expired = false;
 
   Future<void> _checkExpiry() async {
-    final e = await Expiry.expired();
+    // The admin's own phone never expires.
+    await Admin.load();
+    final e = !Admin.on.value && await Expiry.expired();
     if (!mounted || e == _expired) return;
     if (e) _dj.stopAutomix();
     setState(() => _expired = e);
@@ -229,6 +231,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   'It stopped working${d == null ? '' : ' on ${d.day}/${d.month}/${d.year}'}. Ask Ben for a new one.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xFFB3B3B3)),
+                ),
+                const SizedBox(height: 20),
+                TextButton(
+                  onPressed: () async {
+                    await showAdminDialog(context);
+                    await _checkExpiry();
+                  },
+                  child: const Text('Admin code'),
                 ),
               ]),
             ),
