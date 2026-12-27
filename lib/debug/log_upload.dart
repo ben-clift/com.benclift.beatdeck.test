@@ -40,8 +40,6 @@ class LogUpload {
     try {
       final p = await SharedPreferences.getInstance();
       token = p.getString('gh_token') ?? '';
-      // A token built into the app (from the build secret) when none was typed.
-      if (token.trim().isEmpty) token = const String.fromEnvironment('LOG_TOKEN');
       auto = p.getBool('gh_auto') ?? true;
     } catch (_) {}
     // Failures are sent a little later, together, so one problem is one post.
