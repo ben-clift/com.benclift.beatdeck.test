@@ -411,7 +411,8 @@ class _LibraryOverlayState extends State<LibraryOverlay> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
-              child: Row(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+Row(
                 children: [
                   _tabBtn('Local', 0),
                   _tabBtn('Remote', 1),
@@ -449,6 +450,27 @@ class _LibraryOverlayState extends State<LibraryOverlay> {
                       ),
                     ),
                   ),
+                    IconButton(
+                      tooltip: 'Search Soulseek',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => SoulseekPage(library: lib),
+                        ),
+                      ),
+                      icon: Image.asset('assets/slsk_bird.jpg', width: 26, height: 26),
+                    ),
+                  if (!widget.embedded)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Ph.close, size: 22),
+                    ),
+                ],
+              ),
+              Wrap(
+                alignment: WrapAlignment.end,
+                children: [
                   PopupMenuButton<TrackSort>(
                     tooltip: 'Sort',
                     padding: EdgeInsets.zero,
@@ -609,16 +631,6 @@ class _LibraryOverlayState extends State<LibraryOverlay> {
                       icon: const Icon(Ph.libraryMusic, size: 22),
                     ),
                     IconButton(
-                      tooltip: 'Search Soulseek',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => SoulseekPage(library: lib),
-                        ),
-                      ),
-                      icon: const Icon(Ph.travelExplore, size: 22),
-                    ),
-                    IconButton(
                       tooltip: 'Open Seeker (Soulseek)',
                       visualDensity: VisualDensity.compact,
                       onPressed: () async {
@@ -645,14 +657,9 @@ class _LibraryOverlayState extends State<LibraryOverlay> {
                       icon: const Icon(Ph.folderOpen, size: 22),
                     ),
                   ],
-                  if (!widget.embedded)
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Ph.close, size: 22),
-                    ),
-                ],
+                                ],
               ),
+              ]),
             ),
             if (lib.analyzing || widget.dj.loadingDeck != null || lib.error != null)
               Padding(

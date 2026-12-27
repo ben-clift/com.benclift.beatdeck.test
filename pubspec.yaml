@@ -33,6 +33,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/milkdrop/
+    - assets/slsk_bird.jpg
   fonts:
     - family: Barlow
       fonts:
