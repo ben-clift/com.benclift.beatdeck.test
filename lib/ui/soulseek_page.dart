@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:sidedeck/state/app_mode.dart';
 import 'package:sidedeck/theme/ph.dart';
 import 'package:sidedeck/debug/debug_log.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,6 +36,7 @@ class _SoulseekPageState extends State<SoulseekPage> {
   @override
   void initState() {
     super.initState();
+    AppMode.hold();
     SlskSetup.wire(widget.library);
     // Anything already in the save folder joins the library.
     widget.library.scanDirectory(SlskSetup.dirFor(widget.library), persist: false);
@@ -79,6 +81,7 @@ class _SoulseekPageState extends State<SoulseekPage> {
 
   @override
   void dispose() {
+    AppMode.release();
     soulseek.removeListener(_trySearch);
     _user.dispose();
     _pass.dispose();
