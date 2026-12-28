@@ -1,17 +1,13 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-/// Simple mode (the default in the friends build): one screen, pick a vibe,
-/// tap Start. Pro mode is the full BeatDeck.
+/// Which app this is. BeatDeck Booth (simple: pick a vibe, tap Start) and
+/// BeatDeck Pro (decks and mixer) are built from the same code; each entry
+/// point sets [simple] once.
 class AppMode {
   static final ValueNotifier<bool> simple = ValueNotifier<bool>(true);
 
-  static Future<void> load() async {
-    try {
-      simple.value = (await SharedPreferences.getInstance()).getBool('simple_mode_v1') ?? true;
-    } catch (_) {}
+  static void load() {
     if (!_watching) {
       _watching = true;
       FocusManager.instance.addListener(_onFocus);

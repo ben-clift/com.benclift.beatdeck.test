@@ -2140,7 +2140,6 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                         if (v == 'explore') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ExplorePage(host: fullAppFinderHost(widget.library))));
                         if (v == 'projector') _openProjector();
                         if (v == 'look') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AppearancePage()));
-                        if (v == 'pro') AppMode.set(false);
                         if (v == 'admin') showAdminDialog(context);
                       },
                       itemBuilder: (_) => [
@@ -2159,7 +2158,6 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                         const PopupMenuItem(value: 'send', child: Text('Send logs to Ben automatically')),
                         const PopupMenuItem(value: 'log', child: Text('Report a problem (copy log)')),
                         const PopupMenuItem(value: 'tempo', child: Text('Copy tempo report of my tracks')),
-                        const PopupMenuItem(value: 'pro', child: Text('Switch to Pro mode')),
                         PopupMenuItem(value: 'admin', child: Text(Admin.on.value ? 'Admin: turn off' : 'Admin code')),
                       ],
                     ),
@@ -2200,7 +2198,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           const SizedBox(height: 10),
           Text(
               'BeatDeck is a DJ in your pocket. Tell it what you feel like, and it finds the music and mixes it for you. '
-              'Or take over and mix by hand.',
+              'For mixing by hand, there is BeatDeck Pro.',
               style: TextStyle(color: _dim, fontSize: 16, height: 1.35)),
           const SizedBox(height: 22),
           point(Ph.equalizer, 'Pick a vibe, hear a set',
@@ -2213,8 +2211,6 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
               'Name a song playing around you and BeatDeck fetches it, then more by the same artist.'),
           point(Icons.cast, 'Visuals for the room',
               'Put reactive visuals on a wall or TV, and change the look of the whole app.'),
-          point(Icons.tune, 'Go Pro when you want',
-              'Switch to full decks with EQ, effects, loops and hot cues. Simple for a party, Pro for a proper mix.'),
         ]),
       ),
       SizedBox(

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:sidedeck/state/app_mode.dart';
 import 'package:sidedeck/state/dj_controller.dart';
 import 'package:sidedeck/state/library_controller.dart';
 import 'package:sidedeck/ui/explore_page.dart';
@@ -53,14 +52,6 @@ class AdminHubPage extends StatelessWidget {
               () => _push(context, FreeMusicPage(library: library))),
           _tile(context, Icons.insights, 'Suggest', 'What mixes with the playing track',
               () => _push(context, SuggestPage(dj: dj, library: library))),
-          _tile(context, Icons.album_outlined, 'Decks and mixer (Pro mode)', 'The two decks, mixer and effects', () {
-            AppMode.set(false);
-            Navigator.of(context).pop();
-          }),
-          _tile(context, Icons.auto_awesome, 'Auto DJ (Simple mode, the Booth)', 'Picks and mixes by itself', () {
-            AppMode.set(true);
-            Navigator.of(context).pop();
-          }),
         ],
       ),
     );

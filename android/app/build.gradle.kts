@@ -34,9 +34,9 @@ android {
         // namespace above stays the same (native code is bound to it).
         // The separate part apps (for example the finder) are built from this
         // same project with -PappId and -PappName, so they install next to
-        // the Friends app. Without them this is BeatDeck Friends.
+        // the Friends app. Without them this is BeatDeck Booth.
         applicationId = (project.findProperty("appId") as String?) ?: "com.benclift.beatdeck.test"
-        manifestPlaceholders["appName"] = (project.findProperty("appName") as String?) ?: "BeatDeck Friends"
+        manifestPlaceholders["appName"] = (project.findProperty("appName") as String?) ?: "BeatDeck Booth"
         minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

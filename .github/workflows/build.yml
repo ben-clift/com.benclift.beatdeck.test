@@ -106,8 +106,39 @@ jobs:
           cp "$FILE" BeatDeckFriends.apk
           gh release delete latest --cleanup-tag --yes || true
           gh release create latest "$FILE" BeatDeckFriends.apk --prerelease \
-            --title "BeatDeck Friends v${VER} - ${STAMP} (UK time)" \
-            --notes "BeatDeck Friends v${VER}, built ${STAMP} UK time, commit $(git rev-parse --short HEAD). Tap the APK to download."
+            --title "BeatDeck Booth v${VER} - ${STAMP} (UK time)" \
+            --notes "BeatDeck Booth v${VER}, built ${STAMP} UK time, commit $(git rev-parse --short HEAD). Tap the APK to download."
+
+      # The decks and mixer as an app of their own (lib/apps/pro_main.dart).
+      - name: Build BeatDeck Pro APK
+        id: pro
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          flutter build apk --profile --target-platform=android-arm64 -t lib/apps/pro_main.dart \
+            --android-project-arg=appId=com.benclift.beatdeck.pro \
+            --android-project-arg="appName=BeatDeck Pro" \
+            --build-name=1.2.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=BUILD_EPOCH=$(date +%s) 2>&1 | tee pro.txt
+          cp build/app/outputs/flutter-apk/app-profile.apk BeatDeckPro.apk
+
+      - name: Publish Pro APK as a release
+        if: steps.pro.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="1.2.${{ github.run_number }}"
+          STAMP=$(TZ=Europe/London date +"%Y-%m-%d %H:%M")
+          gh release delete pro-latest --cleanup-tag --yes || true
+          gh release create pro-latest BeatDeckPro.apk --prerelease \
+            --title "BeatDeck Pro v${VER} - ${STAMP} (UK time)" \
+            --notes "BeatDeck Pro v${VER}, built ${STAMP} UK time, commit $(git rev-parse --short HEAD). Tap the APK to download."
+
+      - name: Report a Pro build failure
+        if: steps.pro.outcome == 'failure'
+        run: |
+          body=$(grep -E 'Error:|error:|FAILURE|What went wrong' -A2 pro.txt | head -40 | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')
+          echo "::error title=Pro APK build failed::$body"
 
       # The music finder as an app of its own (see lib/apps/finder_main.dart).
       # A failure here never blocks the Friends release above.
