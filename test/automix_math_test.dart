@@ -1,3 +1,4 @@
+import 'package:sidedeck/suggest/genre_families.dart';
 import 'package:sidedeck/automix/set_flow.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sidedeck/state/automix_math.dart';
@@ -112,5 +113,14 @@ void main() {
     expect(pick(FlowArc.descend), 1);
     expect(pick(FlowArc.locked), 2);
     expect(pick(FlowArc.wild), 4);
+  });
+
+  test('genres fall into their simple family', () {
+    expect(simpleFamilyOf('bass house'), 'Garage & bass');
+    expect(simpleFamilyOf('deep house'), 'House');
+    expect(simpleFamilyOf('dub techno'), 'Techno');
+    expect(simpleFamilyOf('balearic trance'), 'Trance');
+    expect(simpleFamilyOf('liquid drum and bass'), 'Drum & bass');
+    expect(simpleFamilyOf('garage rock'), 'Indie & rock');
   });
 }

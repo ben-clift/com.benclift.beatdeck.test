@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sidedeck/suggest/genre_families.dart';
 import 'package:sidedeck/suggest/genres.dart';
 
 /// Scenes you can ask for by place.
@@ -9,11 +10,25 @@ const requestPlaces = [
   'Rome', 'San Francisco', 'Sheffield', 'Stockholm', 'Sydney', 'Tbilisi', 'Tokyo', 'Toronto', 'Vienna',
 ];
 
-/// Every genre the app knows, then every place, each once.
-final List<String> requestChoices = [
-  ...({for (final g in genreGroups) for (final i in g.$2) i.name}.toList()..sort()),
-  ...requestPlaces,
-];
+const _places = 'Places';
+
+/// The short list in the drop-down: the families, then places.
+final List<String> requestChoices = [for (final f in simpleFamilies) f.$1, _places];
+
+/// The styles inside a family.
+List<String> requestStyles(String family) => family == _places
+    ? requestPlaces
+    : ({for (final g in genreGroups) for (final i in g.$2) if (simpleFamilyOf(i.name) == family) i.name}.toList()..sort());
+
+/// The words to search for what is in the genre box.
+String requestQuery(String text) {
+  final t = text.trim();
+  if (t == _places) return '';
+  for (final f in simpleFamilies) {
+    if (f.$1 == t) return f.$2;
+  }
+  return t;
+}
 
 /// "More of" buttons: what you see, and the words searched for.
 const requestMoods = <String, String>{
@@ -67,6 +82,17 @@ class RequestFilters extends StatefulWidget {
 }
 
 class _RequestFiltersState extends State<RequestFilters> {
+  /// The family whose styles are showing under the box.
+  String? _family;
+
+  @override
+  void initState() {
+    super.initState();
+    final t = widget.genre.text.trim();
+    if (t.isEmpty) return;
+    _family = requestChoices.contains(t) ? t : (requestPlaces.contains(t) ? _places : simpleFamilyOf(t));
+  }
+
   @override
   Widget build(BuildContext context) {
     final bpm = widget.bpm.value;
@@ -75,13 +101,32 @@ class _RequestFiltersState extends State<RequestFilters> {
         builder: (context, box) => DropdownMenu<String>(
           controller: widget.genre,
           width: box.maxWidth,
-          menuHeight: 260,
+          menuHeight: 320,
           label: const Text('Genre or place (pick or type)'),
-          enableFilter: true,
+          enableFilter: false,
+          enableSearch: false,
           requestFocusOnTap: true,
+          onSelected: (v) => setState(() => _family = v),
           dropdownMenuEntries: [for (final c in requestChoices) DropdownMenuEntry(value: c, label: c)],
         ),
       ),
+      if (_family != null) ...[
+        const SizedBox(height: 4),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 96),
+          child: SingleChildScrollView(
+            child: Wrap(spacing: 6, children: [
+              for (final style in requestStyles(_family!))
+                ChoiceChip(
+                  label: Text(style),
+                  selected: widget.genre.text == style,
+                  // Tap again to go back to the whole family.
+                  onSelected: (on) => setState(() => widget.genre.text = on ? style : _family!),
+                ),
+            ]),
+          ),
+        ),
+      ],
       const SizedBox(height: 8),
       const Text('More of…', style: TextStyle(fontWeight: FontWeight.w700)),
       SizedBox(

@@ -1175,7 +1175,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
 
   /// No artist or track: any one track of the genre or place, near the tempo.
   Future<void> _requestByStyle() async {
-    final g = _reqGenre.text.trim();
+    final g = requestQuery(_reqGenre.text);
     final bpm = _reqBpm.value;
     final moods = _reqMoods.toList();
     if (g.isEmpty && bpm == null && moods.isEmpty) {
