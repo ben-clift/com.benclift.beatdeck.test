@@ -104,13 +104,25 @@ const _vibes = <_Vibe>[
   _Vibe('Northern soul', ['northern soul', 'modern soul', 'motown', 'popcorn soul', 'crossover soul', 'rare soul', 'stomper', 'mod soul', 'detroit soul', 'chicago soul', 'philly soul']),
   _Vibe('Reggae & dub', ['reggae', 'dub', 'dancehall', 'ska', 'rocksteady', 'roots reggae', 'lovers rock', 'two tone', 'ragga', 'digital dancehall', 'uk dub', 'rockers', 'steppers']),
   _Vibe('Afrobeats', ['afrobeats', 'amapiano']),
-  _Vibe('Chill & ambient', ['downtempo', 'chillout', 'ambient']),
+  _Vibe('Chill out', ['chillout', 'downtempo house', 'lounge']),
   _Vibe('Glitch', ['glitch', 'glitch hop', 'glitch pop', 'glitch techno', 'glitchcore', 'idm', 'clicks and cuts', 'experimental electronic']),
   _Vibe('Jazz', ['jazz', 'acid jazz']),
   _Vibe('Rock & indie', ['indie rock', 'rock', 'alternative'], bands: true),
   _Vibe('Punk & metal', ['punk', 'metal'], bands: true),
   _Vibe('Goth & post-punk', ['post punk', 'goth', 'new wave'], bands: true),
+  // Added later, so at the end: saved picks are positions in this list.
+  _Vibe('Downtempo', ['downtempo', 'trip hop']),
+  _Vibe('Ambient', ['ambient', 'dark ambient', 'ambient techno', 'ambient house']),
 ];
+
+/// The order the genre buttons are shown in: the chill ones together.
+final List<int> _vibeOrder = () {
+  final order = [for (var i = 0; i < _vibes.length; i++) i];
+  final late = [for (final l in const ['Downtempo', 'Ambient']) _vibes.indexWhere((v) => v.label == l)];
+  order.removeWhere(late.contains);
+  order.insertAll(order.indexOf(_vibes.indexWhere((v) => v.label == 'Chill out')) + 1, late);
+  return order;
+}();
 
 /// The whole app for someone who has never used it: pick what you like, tap
 /// Start, music plays and mixes by itself.
@@ -2501,7 +2513,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           spacing: 10,
           runSpacing: 10,
           children: [
-            for (var i = 0; i < _vibes.length; i++)
+            for (final i in _vibeOrder)
               FilterChip(
                 label: Text(_vibes[i].label, style: const TextStyle(fontSize: 16)),
                 selected: _picked.contains(i),
