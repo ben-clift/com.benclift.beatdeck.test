@@ -2835,16 +2835,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
               },
             ),
           ),
-          SizedBox(
-            width: 48,
-            child: _orb(Ph.skipNext, () {
-              if (dj.blending) {
-                dj.takeBlend(1.0);
-              } else {
-                _skip();
-              }
-            }, tip: 'Play next track, then blend by hand', size: 36, sel: dj.manualMixing || dj.manualPending),
-          ),
+          const SizedBox(width: 48),
         ]),
         Row(children: [
           const SizedBox(width: 44),
