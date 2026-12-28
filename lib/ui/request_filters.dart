@@ -49,6 +49,42 @@ const requestMoods = <String, String>{
   'Chilled': 'chill',
 };
 
+/// A lean for the next track: words to search with, words to leave out, and
+/// how far to move the tempo.
+class RequestMood {
+  const RequestMood(this.label, {this.words = '', this.avoid = const [], this.bpm = 0});
+  final String label;
+  final String words;
+  final List<String> avoid;
+  final double bpm;
+}
+
+const requestMoods = [
+  RequestMood('More techy', words: 'tech'),
+  RequestMood('More vocals', words: 'vocal'),
+  RequestMood('Less vocals', words: 'instrumental dub', avoid: ['vocal', 'feat', 'acapella']),
+  RequestMood('Happier', words: 'happy uplifting'),
+  RequestMood('Darker', words: 'dark'),
+  RequestMood('More banging', words: 'peak time banger', bpm: 3),
+  RequestMood('Heavier', words: 'heavy bass', bpm: 2),
+  RequestMood('More chilled', words: 'chilled', bpm: -4),
+  RequestMood('More floating', words: 'floating hypnotic', bpm: -2),
+  RequestMood('More lush', words: 'lush pads'),
+  RequestMood('More acid', words: 'acid'),
+  RequestMood('Less acid', avoid: ['acid', '303']),
+  RequestMood('Deeper', words: 'deep', bpm: -2),
+  RequestMood('Funkier', words: 'funky'),
+  RequestMood('Groovier', words: 'groovy'),
+  RequestMood('More melodic', words: 'melodic'),
+  RequestMood('More minimal', words: 'minimal'),
+  RequestMood('More soulful', words: 'soulful'),
+  RequestMood('More euphoric', words: 'euphoric anthem', bpm: 2),
+  RequestMood('More percussive', words: 'percussion tribal'),
+  RequestMood('More raw', words: 'raw'),
+  RequestMood('More latin', words: 'latin'),
+  RequestMood('More old school', words: 'classic old school'),
+];
+
 /// What to ask for besides an artist: a genre or place (picked from the list
 /// or typed) and a tempo.
 class RequestFilters extends StatefulWidget {
