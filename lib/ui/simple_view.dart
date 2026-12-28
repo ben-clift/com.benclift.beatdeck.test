@@ -274,6 +274,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   final _track = TextEditingController();
   final _reqGenre = TextEditingController();
   final _reqBpm = ValueNotifier<double?>(null);
+  final _reqMoods = <String>{};
   double _intensity = 0;
   int _scene = 0; // 0 any, 1 mainstream, 2 underground
   int _vocal = 0; // 0 any, 1 vocals, 2 instrumental
@@ -1176,18 +1177,35 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   Future<void> _requestByStyle() async {
     final g = _reqGenre.text.trim();
     final bpm = _reqBpm.value;
-    if (g.isEmpty && bpm == null) {
-      _toast('Type an artist, pick a genre or place, or set a BPM.');
+    final moods = _reqMoods.toList();
+    if (g.isEmpty && bpm == null && moods.isEmpty) {
+      _toast('Type an artist, pick a genre or place, tap a "more of" button, or set a BPM.');
       return;
     }
-    final genre = g.isEmpty ? genreForBpm(bpm!) : g;
-    final what = '$genre${bpm == null ? '' : ' at about ${bpm.round()} BPM'}';
+    var genre = g;
+    if (genre.isEmpty) {
+      // Stay with what is playing.
+      final d = widget.dj.deck(widget.dj.automixPlayingDeck.clamp(0, 1));
+      genre = d.path == null ? '' : (widget.dj.genreOf?.call(d.path!) ?? '');
+      final heard = bpm ?? (d.bpm > 1 ? d.bpm * d.rate : 125.0);
+      if (genre.isEmpty) genre = genreForBpm(heard);
+    }
+    final words = [for (final m in moods) requestMoods[m]!];
+    final what = '${[...moods.map((m) => m.toLowerCase()), genre].join(', ')}${bpm == null ? '' : ' at about ${bpm.round()} BPM'}';
     FocusManager.instance.primaryFocus?.unfocus();
     _toast('Looking for $what. It plays next when it arrives.');
     try {
-      final found = await SuggestService().underground(genre,
-          bpmMin: bpm == null ? null : bpm - 3, bpmMax: bpm == null ? null : bpm + 3, want: 8);
-      final fresh = found.where((s) => !Dislikes.instance.hasTrack(s.artist, s.title)).toList()..shuffle();
+      // All the words together first; if no list matches, one fewer each time.
+      var fresh = <Suggestion>[];
+      for (var n = words.length; n >= (words.isEmpty ? 0 : 1) && fresh.isEmpty; n--) {
+        final found = await SuggestService().underground([...words.take(n), genre].join(' '),
+            bpmMin: bpm == null ? null : bpm - 3, bpmMax: bpm == null ? null : bpm + 3, want: 8);
+        fresh = found.where((s) => !Dislikes.instance.hasTrack(s.artist, s.title)).toList()..shuffle();
+      }
+      if (moods.contains('Less vocals')) {
+        final quiet = fresh.where((s) => !RegExp(r'vocal|feat\.?|ft\.', caseSensitive: false).hasMatch(s.title)).toList();
+        if (quiet.isNotEmpty) fresh = quiet;
+      }
       if (!mounted) return;
       if (fresh.isEmpty) {
         _toast('Nothing found for $what.');
@@ -1260,8 +1278,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       ),
       const SizedBox(height: 8),
       if (running) ...[
-        RequestFilters(genre: _reqGenre, bpm: _reqBpm),
-        const Text('Genre and BPM are used when artist and track are empty.', style: TextStyle(fontSize: 12)),
+        RequestFilters(genre: _reqGenre, bpm: _reqBpm, moods: _reqMoods),
+        const Text('These are used when artist and track are empty.', style: TextStyle(fontSize: 12)),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(
           onPressed: _requestNow,

@@ -15,10 +15,46 @@ final List<String> requestChoices = [
   ...requestPlaces,
 ];
 
+/// "More of" buttons: what you see, and the words searched for.
+const requestMoods = <String, String>{
+  'Techier': 'tech',
+  'More vocals': 'vocal',
+  'Less vocals': 'instrumental',
+  'Happier': 'happy',
+  'Darker': 'dark',
+  'More banging': 'banging',
+  'Heavier': 'heavy',
+  'Harder': 'hard',
+  'Deeper': 'deep',
+  'More floating': 'atmospheric',
+  'More lush': 'lush',
+  'Dreamy': 'dreamy',
+  'Melodic': 'melodic',
+  'Uplifting': 'uplifting',
+  'Euphoric': 'euphoric',
+  'Groovier': 'groove',
+  'Funkier': 'funky',
+  'Bouncier': 'bouncy',
+  'Hypnotic': 'hypnotic',
+  'Stripped back': 'minimal',
+  'Dubby': 'dub',
+  'Acid': 'acid',
+  'Soulful': 'soulful',
+  'Jazzy': 'jazzy',
+  'Tribal': 'tribal',
+  'Latin': 'latin',
+  'Piano': 'piano',
+  'Old skool': 'old skool',
+  'Chilled': 'chill',
+};
+
 /// What to ask for besides an artist: a genre or place (picked from the list
 /// or typed) and a tempo.
 class RequestFilters extends StatefulWidget {
-  const RequestFilters({super.key, required this.genre, required this.bpm});
+  const RequestFilters({super.key, required this.genre, required this.bpm, required this.moods});
+
+  /// The "more of" buttons that are on (labels from [requestMoods]).
+  final Set<String> moods;
 
   final TextEditingController genre;
 
@@ -45,7 +81,30 @@ class _RequestFiltersState extends State<RequestFilters> {
           dropdownMenuEntries: [for (final c in requestChoices) DropdownMenuEntry(value: c, label: c)],
         ),
       ),
-      const SizedBox(height: 4),
+      const SizedBox(height: 8),
+      const Text('More of…', style: TextStyle(fontWeight: FontWeight.w700)),
+      SizedBox(
+        height: 120,
+        child: SingleChildScrollView(
+          child: Wrap(spacing: 6, children: [
+            for (final m in requestMoods.keys)
+              FilterChip(
+                label: Text(m),
+                selected: widget.moods.contains(m),
+                onSelected: (on) => setState(() {
+                  if (!on) {
+                    widget.moods.remove(m);
+                    return;
+                  }
+                  // More and less vocals cannot both be on.
+                  if (m == 'More vocals') widget.moods.remove('Less vocals');
+                  if (m == 'Less vocals') widget.moods.remove('More vocals');
+                  widget.moods.add(m);
+                }),
+              ),
+          ]),
+        ),
+      ),
       Row(children: [
         Text(bpm == null ? 'BPM: any' : 'BPM: ${bpm.round()}', style: const TextStyle(fontWeight: FontWeight.w700)),
         Expanded(
