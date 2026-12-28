@@ -44,6 +44,7 @@ import 'package:sidedeck/ui/finder_host_library.dart';
 import 'package:sidedeck/ui/milkdrop_view.dart';
 import 'package:sidedeck/ui/photo_gallery_page.dart';
 import 'package:sidedeck/ui/projector_page.dart';
+import 'package:sidedeck/ui/request_filters.dart';
 import 'package:sidedeck/ui/screenshot_import.dart';
 import 'package:sidedeck/wishlist/wishlist.dart';
 import 'package:sidedeck/theme/sidedeck_theme.dart';
@@ -269,6 +270,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   bool _starting = false;
   final _artist = TextEditingController();
   final _track = TextEditingController();
+  final _reqGenre = TextEditingController();
+  final _reqBpm = ValueNotifier<double?>(null);
   double _intensity = 0;
   int _scene = 0; // 0 any, 1 mainstream, 2 underground
   int _vocal = 0; // 0 any, 1 vocals, 2 instrumental
@@ -696,6 +699,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     _slPass.dispose();
     _artist.dispose();
     _track.dispose();
+    _reqGenre.dispose();
+    _reqBpm.dispose();
     super.dispose();
   }
 
@@ -1155,11 +1160,42 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   /// Fetch exactly what they typed and play it next.
   void _requestNow() {
     final a = _artist.text.trim(), t = _track.text.trim();
-    if (a.isEmpty && t.isEmpty) return;
+    if (a.isEmpty && t.isEmpty) {
+      _requestByStyle();
+      return;
+    }
     widget.dj.armPlayNext();
     AutoFetch.instance.enqueueTracks([Suggestion(a, t, 0, 'your request')], widget.library);
     FocusManager.instance.primaryFocus?.unfocus();
     _toast('Looking for ${[a, t].where((x) => x.isNotEmpty).join(' - ')}. It plays next when it arrives.');
+  }
+
+  /// No artist or track: any one track of the genre or place, near the tempo.
+  Future<void> _requestByStyle() async {
+    final g = _reqGenre.text.trim();
+    final bpm = _reqBpm.value;
+    if (g.isEmpty && bpm == null) {
+      _toast('Type an artist, pick a genre or place, or set a BPM.');
+      return;
+    }
+    final genre = g.isEmpty ? genreForBpm(bpm!) : g;
+    final what = '$genre${bpm == null ? '' : ' at about ${bpm.round()} BPM'}';
+    FocusManager.instance.primaryFocus?.unfocus();
+    _toast('Looking for $what. It plays next when it arrives.');
+    try {
+      final found = await SuggestService().underground(genre,
+          bpmMin: bpm == null ? null : bpm - 3, bpmMax: bpm == null ? null : bpm + 3, want: 8);
+      final fresh = found.where((s) => !Dislikes.instance.hasTrack(s.artist, s.title)).toList()..shuffle();
+      if (!mounted) return;
+      if (fresh.isEmpty) {
+        _toast('Nothing found for $what.');
+        return;
+      }
+      widget.dj.armPlayNext();
+      AutoFetch.instance.enqueueTracks([Suggestion(fresh.first.artist, fresh.first.title, fresh.first.bpm, 'your request')], widget.library);
+    } catch (_) {
+      if (mounted) _toast('Could not search for $what.');
+    }
   }
 
   /// Shazam names a song playing around you; BeatDeck reads the result from
@@ -1221,16 +1257,18 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         decoration: const InputDecoration(labelText: 'Track name (optional)', border: OutlineInputBorder(), isDense: true),
       ),
       const SizedBox(height: 8),
+      if (running) ...[
+        RequestFilters(genre: _reqGenre, bpm: _reqBpm),
+        const Text('Genre and BPM are used when artist and track are empty.', style: TextStyle(fontSize: 12)),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: _requestNow,
+          icon: const Icon(Ph.search),
+          label: const Text('Play this next'),
+        ),
+        const SizedBox(height: 8),
+      ],
       Row(children: [
-        if (running)
-          Expanded(
-            child: FilledButton.tonalIcon(
-              onPressed: _requestNow,
-              icon: const Icon(Ph.search),
-              label: const Text('Play this next'),
-            ),
-          ),
-        if (running) const SizedBox(width: 8),
         Expanded(
           child: OutlinedButton.icon(
             onPressed: _soundCloud,
