@@ -117,7 +117,7 @@ class SetFlow {
       : _rnd = random ?? math.Random();
 
   FlowArc arc;
-  final double lengthMinutes;
+  double lengthMinutes;
   final math.Random _rnd;
   final List<String> _moves = [];
   final List<String> _artists = [];

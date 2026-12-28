@@ -1491,6 +1491,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           fadeSeconds: MixSettings.instance.fade,
           startOffsetSeconds: MixSettings.instance.offset,
           arc: MixSettings.instance.arc,
+          lengthMinutes: MixSettings.instance.length,
           style: MixSettings.instance.style);
       MixSettings.instance.apply(dj);
       if (!dj.automixOn) {
@@ -3466,6 +3467,7 @@ class MixSettings {
   double early = 0; // 0 = full tracks, else minimum seconds before an early change
   double blend = 30; // 0 = automatic, else seconds the blend itself lasts
   FlowArc arc = FlowArc.off; // shape of the set
+  double length = 60; // minutes the set shape is spread over
   TransitionStyle style = TransitionStyle.auto;
   bool _loaded = false;
 
@@ -3478,6 +3480,7 @@ class MixSettings {
       early = p.getDouble('mix_early') ?? 0;
       blend = p.getDouble('mix_blend') ?? 30;
       arc = FlowArc.values[(p.getInt('mix_arc') ?? 0).clamp(0, FlowArc.values.length - 1)];
+      length = (p.getDouble('mix_length') ?? 60).clamp(15, 480).toDouble();
       style = TransitionStyle.values[(p.getInt('mix_style') ?? 0).clamp(0, TransitionStyle.values.length - 1)];
       _loaded = true;
     } catch (_) {}
@@ -3491,6 +3494,7 @@ class MixSettings {
       await p.setDouble('mix_early', early);
       await p.setDouble('mix_blend', blend);
       await p.setInt('mix_arc', arc.index);
+      await p.setDouble('mix_length', length);
       await p.setInt('mix_style', style.index);
     } catch (_) {}
   }
@@ -3499,7 +3503,7 @@ class MixSettings {
     dj.setMixTiming(fade: fade, startOffset: offset, earlyAfter: early, blend: blend);
     dj.earlyEndAfter = early;
     dj.automixStyle = style;
-    dj.setFlowArc(arc);
+    dj.setFlowArc(arc, lengthMinutes: length);
     save();
   }
 }
@@ -3513,6 +3517,15 @@ class _MixBox extends StatefulWidget {
 
 class _MixBoxState extends State<_MixBox> {
   final m = MixSettings.instance;
+  static const _lengths = <(double, String)>[
+    (15, '15 min'), (30, '30 min'), (45, '45 min'), (60, '1 hr'), (90, '1½ hrs'), (120, '2 hrs'), (180, '3 hrs'), (240, '4 hrs'),
+  ];
+  bool _customLength = false;
+  static String _hm(double minutes) {
+    final t = minutes.round();
+    return t < 60 ? '$t min' : '${t ~/ 60} hr${t % 60 == 0 ? '' : ' ${t % 60} min'}';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -3538,6 +3551,36 @@ class _MixBoxState extends State<_MixBox> {
         for (final a in FlowArc.values) ChoiceChip(label: Text(a.label), selected: m.arc == a, onSelected: (_) => _chg(() => m.arc = a)),
       ]),
       Text(m.arc.blurb, style: const TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+      const SizedBox(height: 8),
+      const Text('Set length', style: TextStyle(fontWeight: FontWeight.w700)),
+      Wrap(spacing: 8, children: [
+        for (final e in _lengths)
+          ChoiceChip(
+            label: Text(e.$2),
+            selected: !_customLength && m.length == e.$1,
+            onSelected: (_) => _chg(() {
+              _customLength = false;
+              m.length = e.$1;
+            }),
+          ),
+        ChoiceChip(
+          label: const Text('Custom'),
+          selected: _customLength || !_lengths.any((e) => e.$1 == m.length),
+          onSelected: (_) => setState(() => _customLength = true),
+        ),
+      ]),
+      if (_customLength || !_lengths.any((e) => e.$1 == m.length))
+        // 15 minutes to 8 hours, in steps of 5.
+        Slider(
+          value: m.length,
+          min: 15,
+          max: 480,
+          divisions: 93,
+          label: _hm(m.length),
+          onChanged: (v) => _chg(() => m.length = v.roundToDouble()),
+        ),
+      Text(m.arc == FlowArc.off ? 'Length shapes the set once a set style is picked.' : 'The set style is spread over ${_hm(m.length)}. Music carries on after that.',
+          style: const TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
       const SizedBox(height: 8),
       const Text('Transition style', style: TextStyle(fontWeight: FontWeight.w700)),
       Wrap(spacing: 8, children: [
