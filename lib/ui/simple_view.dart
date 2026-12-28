@@ -26,6 +26,7 @@ import 'package:sidedeck/state/dj_controller.dart';
 import 'package:sidedeck/state/expiry.dart';
 import 'package:sidedeck/state/library_controller.dart';
 import 'package:sidedeck/engine/mix_data.dart';
+import 'package:sidedeck/cloud/drive_upload.dart';
 import 'package:sidedeck/state/legends.dart';
 import 'package:sidedeck/ui/export_sheet.dart';
 import 'package:sidedeck/ui/remix_finder_page.dart';
@@ -1541,10 +1542,12 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
 
   /// Artist and title of what is on the deck, cleaned of track numbers and
   /// file endings ("01. Artist - Title.flac" becomes Artist / Title).
-  ({String artist, String title}) _cleanNames(DeckState d) {
-    var t = d.title.replaceFirst(RegExp(r'\.(flac|mp3|m4a|wav|ogg|opus|aiff?)$', caseSensitive: false), '');
+  ({String artist, String title}) _cleanNames(DeckState d) => _clean(d.title, d.artist);
+
+  ({String artist, String title}) _clean(String title, String artist) {
+    var t = title.replaceFirst(RegExp(r'\.(flac|mp3|m4a|wav|ogg|opus|aiff?)$', caseSensitive: false), '');
     t = t.replaceFirst(RegExp(r'^\d{1,3}\s*[\.\-_)]\s*'), '').trim();
-    var a = d.artist.trim();
+    var a = artist.trim();
     if (a.isEmpty) {
       final dash = t.indexOf(' - ');
       if (dash > 0) {
@@ -1553,6 +1556,66 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       }
     }
     return (artist: a, title: t);
+  }
+
+  /// Copies every favourite (starred tracks and Legends) that is on the phone
+  /// to the BeatDeck_Favs folder in Google Drive, unless it is there already.
+  Future<void> _favsToDrive() async {
+    await Starred.instance.load();
+    await Legends.instance.load();
+    bool onPhone(String p) => !MacSync.instance.isStub(p) && File(p).existsSync();
+    final paths = <String>{for (final p in Legends.instance.all) if (onPhone(p)) p};
+    final found = <String>{};
+    for (final t in widget.library.tracks) {
+      final n = _clean(t.title, t.artist);
+      if (!Starred.instance.has(n.artist, n.title) || !onPhone(t.path)) continue;
+      found.add('${n.artist}|${n.title}'.toLowerCase());
+      paths.add(t.path);
+    }
+    final missing = Starred.instance.items.where((s) => !found.contains(s.key)).length;
+    final gone = missing == 0 ? '' : ' $missing starred track${missing == 1 ? ' is' : 's are'} not on this phone, so could not be sent.';
+    if (!mounted) return;
+    if (paths.isEmpty) {
+      _toast('No favourite files on this phone to send.$gone');
+      return;
+    }
+    final up = DriveUploader('BeatDeck_Favs');
+    final progress = ValueNotifier<String>('Signing in to Google Drive…');
+    var open = true;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Favourites to Drive'),
+        content: ValueListenableBuilder<String>(valueListenable: progress, builder: (_, v, __) => Text(v)),
+        actions: [
+          TextButton(
+            onPressed: () {
+              up.cancelled = true;
+              open = false;
+              Navigator.pop(ctx);
+            },
+            child: const Text('Stop'),
+          ),
+        ],
+      ),
+    );
+    String result;
+    try {
+      final r = await up.runFlat(paths.toList(), (done, total, name) {
+        if (open) progress.value = '${done + 1} of $total\n$name';
+      });
+      result = '${r.uploaded} sent to BeatDeck_Favs, ${r.skipped} already there'
+          '${r.failed == 0 ? '.' : ', ${r.failed} failed: ${r.lastError}'}';
+    } catch (e) {
+      result = 'Could not send to Drive: $e';
+    }
+    if (!mounted) return;
+    if (open) {
+      open = false;
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+    _toast('$result$gone');
   }
 
   void _toggleStar(DjController dj) {
@@ -2219,6 +2282,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                         if (v == 'projector') _openProjector();
                         if (v == 'look') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AppearancePage()));
                         if (v == 'pro') AppMode.set(false);
+                        if (v == 'favs') _favsToDrive();
                         if (v == 'admin') showAdminDialog(context);
                       },
                       itemBuilder: (_) => [
@@ -2233,6 +2297,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                         const PopupMenuItem(value: 'look', child: Text('Appearance: colours, shapes, 3D')),
                         const PopupMenuItem(value: 'projector', child: Text('Projector: visuals on a wall or TV')),
                         const PopupMenuItem(value: 'explore', child: Text('Explore: find new artists, labels and tracks')),
+                        const PopupMenuItem(value: 'favs', child: Text('Send favourites to Google Drive')),
                         const PopupMenuItem(value: 'mac', child: Text('Connect my Mac (shared folders)')),
                         const PopupMenuItem(value: 'send', child: Text('Send logs to Ben automatically')),
                         const PopupMenuItem(value: 'log', child: Text('Report a problem (copy log)')),

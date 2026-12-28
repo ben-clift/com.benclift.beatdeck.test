@@ -92,6 +92,63 @@ class DriveUploader {
     if (res.statusCode != 200 && res.statusCode != 201) throw 'Upload failed (${res.statusCode}).';
   }
 
+  /// Uploads [paths] straight into the folder [root], leaving out any whose
+  /// file name is already in it.
+  Future<({int uploaded, int skipped, int failed, String? lastError})> runFlat(
+    List<String> paths,
+    void Function(int done, int total, String name) onProgress,
+  ) async {
+    await _user();
+    final rootId = rootFolderId ?? await _folder(root, null);
+    final there = await _fileNames(rootId);
+    var up = 0, skip = 0, fail = 0, n = 0;
+    String? err;
+    for (final path in paths) {
+      if (cancelled) break;
+      final f = File(path);
+      final name = f.uri.pathSegments.last;
+      onProgress(n, paths.length, name);
+      n++;
+      if (there.contains(name)) {
+        skip++;
+        continue;
+      }
+      try {
+        await _upload(f, rootId);
+        there.add(name);
+        up++;
+      } catch (e) {
+        fail++;
+        err = '$e';
+      }
+    }
+    return (uploaded: up, skipped: skip, failed: fail, lastError: err);
+  }
+
+  /// Names of everything in a folder. Throws rather than guess, so a failed
+  /// look never leads to a second copy of every file.
+  Future<Set<String>> _fileNames(String folderId) async {
+    final names = <String>{};
+    String? page;
+    do {
+      final res = await _send((h) => http.get(
+          Uri.https('www.googleapis.com', '/drive/v3/files', {
+            'q': "'$folderId' in parents and trashed=false",
+            'fields': 'nextPageToken,files(name)',
+            'pageSize': '1000',
+            if (page != null) 'pageToken': page!,
+          }),
+          headers: h));
+      if (res.statusCode != 200) throw 'Could not look inside the Drive folder (${res.statusCode}).';
+      final body = jsonDecode(res.body) as Map;
+      for (final file in (body['files'] as List)) {
+        names.add(file['name'] as String);
+      }
+      page = body['nextPageToken'] as String?;
+    } while (page != null);
+    return names;
+  }
+
   /// Uploads [items] (path, genre) one by one. [onProgress] gets (done, total, name).
   /// Returns (uploaded, skipped, failed).
   Future<({int uploaded, int skipped, int failed, String? lastError})> run(
