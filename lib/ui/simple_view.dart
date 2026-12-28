@@ -17,6 +17,8 @@ import 'package:sidedeck/soulseek/slsk_keeper.dart';
 import 'package:sidedeck/soulseek/slsk_setup.dart';
 import 'package:sidedeck/soulseek/soulseek_client.dart';
 import 'package:sidedeck/state/admin.dart';
+import 'package:sidedeck/automix/set_flow.dart';
+import 'package:sidedeck/automix/transition_style.dart';
 import 'package:sidedeck/state/app_mode.dart';
 import 'package:sidedeck/ui/admin_dialog.dart';
 import 'package:sidedeck/ui/admin_hub.dart';
@@ -1464,7 +1466,11 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         if (!mounted || run != _run) return;
       }
       await MixSettings.instance.load();
-      await dj.startAutomix(paths(), fadeSeconds: MixSettings.instance.fade, startOffsetSeconds: MixSettings.instance.offset);
+      await dj.startAutomix(paths(),
+          fadeSeconds: MixSettings.instance.fade,
+          startOffsetSeconds: MixSettings.instance.offset,
+          arc: MixSettings.instance.arc,
+          style: MixSettings.instance.style);
       MixSettings.instance.apply(dj);
       if (!dj.automixOn) {
         setState(() => _note = dj.automixStatus ?? '');
@@ -3447,6 +3453,8 @@ class MixSettings {
   double offset = 10; // seconds into the next track
   double early = 0; // 0 = full tracks, else minimum seconds before an early change
   double blend = 30; // 0 = automatic, else seconds the blend itself lasts
+  FlowArc arc = FlowArc.off; // shape of the set
+  TransitionStyle style = TransitionStyle.auto;
   bool _loaded = false;
 
   Future<void> load() async {
@@ -3457,6 +3465,8 @@ class MixSettings {
       offset = p.getDouble('mix_offset') ?? 10;
       early = p.getDouble('mix_early') ?? 0;
       blend = p.getDouble('mix_blend') ?? 30;
+      arc = FlowArc.values[(p.getInt('mix_arc') ?? 0).clamp(0, FlowArc.values.length - 1)];
+      style = TransitionStyle.values[(p.getInt('mix_style') ?? 0).clamp(0, TransitionStyle.values.length - 1)];
       _loaded = true;
     } catch (_) {}
   }
@@ -3468,12 +3478,16 @@ class MixSettings {
       await p.setDouble('mix_offset', offset);
       await p.setDouble('mix_early', early);
       await p.setDouble('mix_blend', blend);
+      await p.setInt('mix_arc', arc.index);
+      await p.setInt('mix_style', style.index);
     } catch (_) {}
   }
 
   void apply(DjController dj) {
     dj.setMixTiming(fade: fade, startOffset: offset, earlyAfter: early, blend: blend);
     dj.earlyEndAfter = early;
+    dj.automixStyle = style;
+    dj.setFlowArc(arc);
     save();
   }
 }
@@ -3507,6 +3521,18 @@ class _MixBoxState extends State<_MixBox> {
   Widget build(BuildContext context) {
     final dj = widget.dj;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('Set style', style: TextStyle(fontWeight: FontWeight.w700)),
+      Wrap(spacing: 8, children: [
+        for (final a in FlowArc.values) ChoiceChip(label: Text(a.label), selected: m.arc == a, onSelected: (_) => _chg(() => m.arc = a)),
+      ]),
+      Text(m.arc.blurb, style: const TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+      const SizedBox(height: 8),
+      const Text('Transition style', style: TextStyle(fontWeight: FontWeight.w700)),
+      Wrap(spacing: 8, children: [
+        for (final t in TransitionStyle.values) ChoiceChip(label: Text(t.label), selected: m.style == t, onSelected: (_) => _chg(() => m.style = t)),
+      ]),
+      Text(m.style.blurb, style: const TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+      const Divider(),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Auto sync', style: TextStyle(fontWeight: FontWeight.w700)),

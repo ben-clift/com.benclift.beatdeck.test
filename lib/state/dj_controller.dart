@@ -1564,6 +1564,16 @@ class DjController extends ChangeNotifier {
     }
   }
   double _baseFade = 20;
+
+  /// Change the shape of the set, also while it is playing.
+  Future<void> setFlowArc(FlowArc arc) async {
+    if (!automixOn || arc == (_flow?.arc ?? FlowArc.off)) return;
+    _flow = arc == FlowArc.off ? null : SetFlow(arc, lengthMinutes: 60);
+    _flowNext = null;
+    for (final q in List.of(_automixQueue)) {
+      await _flowLearn(q);
+    }
+  }
   int? _flowNext;
   String _flowMove = '?';
   final Map<String, FlowTrack> _flowInfo = {};
