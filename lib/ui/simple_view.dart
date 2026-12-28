@@ -2744,6 +2744,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       decoration: ThemeSettings.instance.box(size: 120),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
+          const SizedBox(width: 44),
           GestureDetector(onDoubleTap: () => dj.setRate(di, 1.0), child: lab('PITCH', '$bpm BPM')),
           Expanded(
             child: Slider(
@@ -2763,7 +2764,19 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           ),
         ]),
         Row(children: [
-          lab('BLEND', dj.blending ? '${(dj.blendProgress * 100).round()}%' : (dj.manualPending ? 'starting…' : 'manual')),
+          // Holds the blend where it is; only live while two tracks are mixing.
+          SizedBox(
+            width: 44,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Opacity(
+                opacity: dj.blending ? 1 : 0.35,
+                child: _orb(dj.blendHeld ? Ph.playArrow : Ph.pause, dj.toggleBlendHold,
+                    tip: dj.blendHeld ? 'Let the blend finish' : 'Hold the blend here', size: 36, sel: dj.blendHeld),
+              ),
+            ),
+          ),
+          lab('BLEND', dj.blending ? '${(dj.blendProgress * 100).round()}%${dj.blendHeld ? ' held' : ''}' : (dj.manualPending ? 'starting…' : 'manual')),
           Expanded(
             child: Slider(
               min: 0,
@@ -2790,6 +2803,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           ),
         ]),
         Row(children: [
+          const SizedBox(width: 44),
           lab('VOLUME', '${(dj.master * 100).round()}%'),
           Expanded(
             child: Slider(min: 0, max: 1, value: dj.master.clamp(0.0, 1.0), onChanged: dj.setMaster),

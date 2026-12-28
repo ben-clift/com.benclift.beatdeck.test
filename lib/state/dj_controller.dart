@@ -1039,6 +1039,24 @@ class DjController extends ChangeNotifier {
     setManualT(v);
   }
 
+  /// The pause button by the blend: the mix stays at its level, both tracks
+  /// still playing, until it is pressed again.
+  bool _blendHold = false;
+  bool get blendHeld => _blendHold && _automixFading;
+
+  void toggleBlendHold() {
+    if (!_automixFading) return;
+    if (_blendHold) {
+      // Carry on by itself from where it is.
+      _automixFadeStart = DateTime.now().subtract(Duration(milliseconds: (_manualT * _fadeLen * 1000).round()));
+      _manualMix = false;
+    } else {
+      takeBlend(blendProgress);
+    }
+    _blendHold = !_blendHold;
+    notifyListeners();
+  }
+
   /// Bring the next track in now and let the slider drive the blend.
   bool manualMixStart({String? prefer}) {
     if (!automixOn || _automixDeck < 0) return false;
@@ -3115,6 +3133,7 @@ class DjController extends ChangeNotifier {
     _mixqHead = '${_plan?.label ?? 'blend'} ${_fadeLen.toStringAsFixed(0)} s';
     _automixNextTarget = next;
     _automixFading = true;
+    _blendHold = false;
     automixStatus = null;
   }
 
@@ -3350,7 +3369,7 @@ class DjController extends ChangeNotifier {
     // You moved the crossfader: Auto DJ takes the blend back 1 s after you let
     // go (25 s if you never touched it).
     final touched = _manualT > 0.001;
-    if (_manualMix && DateTime.now().difference(_manualTouch).inMilliseconds > (touched ? 1000 : 25000)) {
+    if (_manualMix && !_blendHold && DateTime.now().difference(_manualTouch).inMilliseconds > (touched ? 1000 : 25000)) {
       // Left alone: carry on by itself from where the slider was.
       _automixFadeStart = DateTime.now().subtract(Duration(milliseconds: (_manualT * _fadeLen * 1000).round()));
       _manualMix = false;
