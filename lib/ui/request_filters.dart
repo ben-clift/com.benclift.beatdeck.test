@@ -39,6 +39,7 @@ const requestMoods = <String, String>{
   'Stripped back': 'minimal',
   'Dubby': 'dub',
   'Acid': 'acid',
+  'Less acid': '', // no search word: acid tracks are left out
   'Soulful': 'soulful',
   'Jazzy': 'jazzy',
   'Tribal': 'tribal',
@@ -99,6 +100,8 @@ class _RequestFiltersState extends State<RequestFilters> {
                   // More and less vocals cannot both be on.
                   if (m == 'More vocals') widget.moods.remove('Less vocals');
                   if (m == 'Less vocals') widget.moods.remove('More vocals');
+                  if (m == 'Acid') widget.moods.remove('Less acid');
+                  if (m == 'Less acid') widget.moods.remove('Acid');
                   widget.moods.add(m);
                 }),
               ),

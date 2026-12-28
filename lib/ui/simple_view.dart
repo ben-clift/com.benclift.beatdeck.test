@@ -1190,7 +1190,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       final heard = bpm ?? (d.bpm > 1 ? d.bpm * d.rate : 125.0);
       if (genre.isEmpty) genre = genreForBpm(heard);
     }
-    final words = [for (final m in moods) requestMoods[m]!];
+    final words = [for (final m in moods) if (requestMoods[m]!.isNotEmpty) requestMoods[m]!];
     final what = '${[...moods.map((m) => m.toLowerCase()), genre].join(', ')}${bpm == null ? '' : ' at about ${bpm.round()} BPM'}';
     FocusManager.instance.primaryFocus?.unfocus();
     _toast('Looking for $what. It plays next when it arrives.');
@@ -1205,6 +1205,9 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       if (moods.contains('Less vocals')) {
         final quiet = fresh.where((s) => !RegExp(r'vocal|feat\.?|ft\.', caseSensitive: false).hasMatch(s.title)).toList();
         if (quiet.isNotEmpty) fresh = quiet;
+      }
+      if (moods.contains('Less acid')) {
+        fresh = fresh.where((s) => !'${s.artist} ${s.title}'.toLowerCase().contains('acid')).toList();
       }
       if (!mounted) return;
       if (fresh.isEmpty) {
