@@ -110,3 +110,18 @@ int? nextIndex({required int current, required int length, bool loop = false}) {
   if (next < length) return next;
   return loop ? 0 : null;
 }
+
+/// For the Same BPM set style: the rate that puts the new track at the tempo
+/// being heard, without the usual 12 % limit on stretching. Half and double
+/// time readings are matched on the same beat.
+double heldRate({
+  required double outBpm,
+  required double outRate,
+  required double inBpm,
+}) {
+  if (outBpm <= 1 || inBpm <= 1) return 1.0;
+  var r = outBpm * outRate / inBpm;
+  if (r > 1.7 && r < 2.4) r /= 2;
+  if (r > 0.42 && r < 0.6) r *= 2;
+  return r.clamp(0.7, 1.4).toDouble();
+}

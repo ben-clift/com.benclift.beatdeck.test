@@ -2967,7 +2967,7 @@ class DjController extends ChangeNotifier {
         final inc = deck(other);
         inc.synced = false;
         if (_holdTempo) {
-          inc.rate = incomingRate(outBpm: deck(cur).bpm, outRate: deck(cur).rate, inBpm: inc.bpm);
+          inc.rate = heldRate(outBpm: deck(cur).bpm, outRate: deck(cur).rate, inBpm: inc.bpm);
           _applyRate(other);
         }
         _engine.setFader(other, inc.fader);
@@ -3020,9 +3020,10 @@ class DjController extends ChangeNotifier {
     if (rr > 0.46 && rr < 0.54) rr *= 2;
     // Half/double-time pairs are never beat-locked (the grids drift), so they
     // get the short clean hand-over like any other clash.
-    final tempoClash = rr < 0.88 || rr > 1.12 || rr != rr0;
+    // With the tempo held, a wide gap is stretched to fit and mixed as normal.
+    final tempoClash = rr != rr0 || (!_holdTempo && (rr < 0.88 || rr > 1.12));
     if (tempoClash || !autoSyncOn) inc.rate = 1.0;
-    if (_holdTempo) inc.rate = incomingRate(outBpm: out.bpm, outRate: out.rate, inBpm: inc.bpm);
+    if (_holdTempo) inc.rate = heldRate(outBpm: out.bpm, outRate: out.rate, inBpm: inc.bpm);
     inc.synced = false;
     if (!autoSyncOn) DebugLog.add('automix', 'auto sync is off: the new track plays at its own speed');
     _applyRate(other);

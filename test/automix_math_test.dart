@@ -123,4 +123,12 @@ void main() {
     expect(simpleFamilyOf('liquid drum and bass'), 'Drum & bass');
     expect(simpleFamilyOf('garage rock'), 'Indie & rock');
   });
+
+  test('held tempo matches beyond the usual stretch limit', () {
+    double heard(double inBpm) => inBpm * heldRate(outBpm: 120, outRate: 1.0, inBpm: inBpm);
+    expect(heard(140), closeTo(120, 0.001));
+    expect(heard(100), closeTo(120, 0.001));
+    expect(heard(60), closeTo(60, 0.001)); // half time: already on the beat
+    expect(heard(128), closeTo(120, 0.001));
+  });
 }
