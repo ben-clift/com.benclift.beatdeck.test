@@ -1,3 +1,4 @@
+import 'package:sidedeck/automix/set_flow.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sidedeck/state/automix_math.dart';
 
@@ -101,5 +102,15 @@ void main() {
     expect(nextIndex(current: 2, length: 3), isNull);
     expect(nextIndex(current: 2, length: 3, loop: true), 0);
     expect(nextIndex(current: 0, length: 0), isNull);
+  });
+
+  test('tempo set styles pick by tempo step', () {
+    final now = FlowTrack('now', bpm: 124);
+    final next = [(1, FlowTrack('slower', bpm: 122)), (2, FlowTrack('same', bpm: 124)), (3, FlowTrack('faster', bpm: 126)), (4, FlowTrack('much', bpm: 133))];
+    int pick(FlowArc a) => SetFlow(a, lengthMinutes: 60).pick(now, next)!.index;
+    expect(pick(FlowArc.climb), 3);
+    expect(pick(FlowArc.descend), 1);
+    expect(pick(FlowArc.locked), 2);
+    expect(pick(FlowArc.wild), 4);
   });
 }
