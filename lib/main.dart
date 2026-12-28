@@ -6,12 +6,16 @@ import 'package:sidedeck/ui/home_page.dart';
 import 'package:sidedeck/ui/live_trace.dart';
 import 'package:sidedeck/ui/splash.dart';
 
-/// BeatDeck Booth. BeatDeck Pro starts in lib/apps/pro_main.dart.
-Future<void> main() => runBeatDeck(booth: true);
+/// BeatDeck Friends, with both modes. BeatDeck Booth and BeatDeck Pro start
+/// in lib/apps/ and pass [booth] to hold one mode.
+Future<void> main() => runBeatDeck();
 
-Future<void> runBeatDeck({required bool booth}) async {
+Future<void> runBeatDeck({bool? booth}) async {
   WidgetsFlutterBinding.ensureInitialized();
-  AppMode.simple.value = booth;
+  if (booth != null) {
+    AppMode.fixed = true;
+    AppMode.simple.value = booth;
+  }
   await ThemeSettings.instance.load();
   runApp(const SideDeckApp());
 }

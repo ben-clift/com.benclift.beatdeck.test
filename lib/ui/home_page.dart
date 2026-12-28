@@ -298,6 +298,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (!AppMode.fixed)
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Simple mode',
+                        onPressed: () => AppMode.set(true),
+                        icon: const Icon(Ph.insights, size: 20),
+                      ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
                         tooltip: 'Settings and debug log',
