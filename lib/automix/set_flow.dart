@@ -12,7 +12,7 @@ enum FlowArc {
   cooldown('Cool-down', 'Starts high and eases off'),
   climb('BPM climb', 'Each track a little faster, low to high'),
   descend('BPM down', 'Each track a little slower, high to low'),
-  locked('Same BPM', 'Holds the tempo as close as it can'),
+  locked('Same BPM', 'Every track plays at the tempo you are hearing'),
   varied('Varied', 'Tempo moves up and down a bit'),
   wild('Big changes', 'Jumps in tempo from track to track'),
   waves('Waves', 'Builds and drops back, again and again'),

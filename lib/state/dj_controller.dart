@@ -2244,6 +2244,10 @@ class DjController extends ChangeNotifier {
   }
 
   // ---- Tempo easing ----------------------------------------------------------
+
+  /// The Same BPM set style: every new track is played at the tempo you are
+  /// hearing, and stays there.
+  bool get _holdTempo => _flow?.arc == FlowArc.locked;
   int _driftDeck = -1;
   double _driftRate = 1.0;
   DateTime _driftAt = DateTime.now();
@@ -2253,6 +2257,10 @@ class DjController extends ChangeNotifier {
   bool _driftTick() {
     final i = _driftDeck;
     if (i < 0) return false;
+    if (_holdTempo) {
+      _driftDeck = -1;
+      return false;
+    }
     final now = DateTime.now();
     final dt = now.difference(_driftAt).inMilliseconds / 1000.0;
     _driftAt = now;
@@ -2958,6 +2966,10 @@ class DjController extends ChangeNotifier {
         }
         final inc = deck(other);
         inc.synced = false;
+        if (_holdTempo) {
+          inc.rate = incomingRate(outBpm: deck(cur).bpm, outRate: deck(cur).rate, inBpm: inc.bpm);
+          _applyRate(other);
+        }
         _engine.setFader(other, inc.fader);
         _engine.setFader(cur, deck(cur).fader);
         _engine.setEq(other, inc.eqLow, inc.eqMid, inc.eqHigh);
@@ -3010,6 +3022,7 @@ class DjController extends ChangeNotifier {
     // get the short clean hand-over like any other clash.
     final tempoClash = rr < 0.88 || rr > 1.12 || rr != rr0;
     if (tempoClash || !autoSyncOn) inc.rate = 1.0;
+    if (_holdTempo) inc.rate = incomingRate(outBpm: out.bpm, outRate: out.rate, inBpm: inc.bpm);
     inc.synced = false;
     if (!autoSyncOn) DebugLog.add('automix', 'auto sync is off: the new track plays at its own speed');
     _applyRate(other);
