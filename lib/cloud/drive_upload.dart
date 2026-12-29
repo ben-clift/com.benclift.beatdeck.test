@@ -47,7 +47,9 @@ class DriveUploader {
     if (hit != null) return hit;
     final safe = name.replaceAll("'", "\\'");
     final q = "name='$safe' and mimeType='application/vnd.google-apps.folder' and trashed=false"
-        "${parent != null ? " and '$parent' in parents" : " and 'root' in parents"}";
+        // The top folder is found wherever you have moved it to. Only folders
+        // this app made can be seen, so the name is enough.
+        "${parent != null ? " and '$parent' in parents" : ''}";
     final found = await _send((h) => http.get(
         Uri.https('www.googleapis.com', '/drive/v3/files', {'q': q, 'fields': 'files(id)', 'spaces': 'drive'}),
         headers: h));
