@@ -310,7 +310,6 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   int _mood = 0; // 0 whatever, 1 sad .. 4 happy (by musical key)
   bool _genresOpen = false;
   bool _optionsOpen = false;
-  bool _reqOpen = false;
   bool _djOpen = false;
   bool _labelOpen = false;
   final _labelName = TextEditingController();
@@ -3746,19 +3745,6 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 6),
         _sectionLink(
-          title: 'Request or import',
-          summary: 'A track, artist or playlist',
-          open: _reqOpen,
-          onTap: () => setState(() => _reqOpen = !_reqOpen),
-        ),
-        if (_reqOpen) ...[
-          const SizedBox(height: 10),
-          _requestBox(running: false),
-          const SizedBox(height: 16),
-          _importBox(),
-        ],
-        const SizedBox(height: 6),
-        _sectionLink(
           title: 'Make a set',
           summary: '"1hr Burning Man set"',
           open: _makeOpen,
@@ -3790,14 +3776,6 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           const SizedBox(height: 10),
           _labelBox(),
         ],
-        const SizedBox(height: 6),
-        _sectionLink(
-          title: 'Projector',
-          summary: 'Visuals on a wall or TV',
-          open: false,
-          opens: false,
-          onTap: _openProjector,
-        ),
         const SizedBox(height: 20),
         SizedBox(
           height: 64,
@@ -4130,9 +4108,8 @@ Container(
     final wait = _waitText();
     return Row(children: [
           _action(Ph.equalizer, 'EQ', () => _selSheetEq(), sel: _sel == 'EQ'),
-          _action(Ph.search, 'Request', () => _selSheet('Request', 'Request a track', Column(children: [_requestBox(running: true), const SizedBox(height: 16), _makeSetBox(), const SizedBox(height: 16), _djBox(), const SizedBox(height: 16), _labelBox()])),
+          _action(Ph.search, 'Request', () => _selSheet('Request', 'Request a track', Column(children: [_requestBox(running: true), const SizedBox(height: 16), _importBox(), const SizedBox(height: 16), _makeSetBox(), const SizedBox(height: 16), _djBox(), const SizedBox(height: 16), _labelBox()])),
               sel: _sel == 'Request' || busy, sub: busy ? wait : null),
-          _action(Ph.playlistAdd, 'Import', () => _selSheet('Import', 'Import a playlist', _importBox()), sel: _sel == 'Import'),
           _action(Ph.insights, 'My style', () => _selSheet('My style', 'My style', _StyleBox(onPlayNow: () => _styleFallback(force: true))),
               sel: _sel == 'My style' || (busy && AutoFetch.instance.isStyleRun), sub: (busy && AutoFetch.instance.isStyleRun) ? wait : null),
           _action(Ph.tune, 'Mixing', () => _selSheet('Mixing', 'Mixing', _MixBox(dj: widget.dj)), sel: _sel == 'Mixing'),
