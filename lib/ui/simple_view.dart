@@ -18,6 +18,7 @@ import 'package:sidedeck/soulseek/slsk_setup.dart';
 import 'package:sidedeck/soulseek/soulseek_client.dart';
 import 'package:sidedeck/state/admin.dart';
 import 'package:sidedeck/automix/set_flow.dart';
+import 'package:sidedeck/automix/set_order.dart';
 import 'package:sidedeck/automix/transition_style.dart';
 import 'package:sidedeck/state/app_mode.dart';
 import 'package:sidedeck/ui/admin_dialog.dart';
@@ -305,6 +306,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   bool _optionsOpen = false;
   bool _reqOpen = false;
   bool _djOpen = false;
+  bool _makeOpen = false;
+  final _setAsk = TextEditingController();
   final _djName = TextEditingController();
   final Set<String> _typesOn = {}; // vocal types chosen ("Genre|Type")
   final Set<String> _subOff = {}; // sub-genres switched off
@@ -727,6 +730,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     _artist.dispose();
     _track.dispose();
     _djName.dispose();
+    _setAsk.dispose();
     _reqGenre.dispose();
     _reqBpm.dispose();
     super.dispose();
@@ -1196,6 +1200,138 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     AutoFetch.instance.enqueueTracks([Suggestion(a, t, 0, 'your request')], widget.library);
     FocusManager.instance.primaryFocus?.unfocus();
     _toast('Looking for ${[a, t].where((x) => x.isNotEmpty).join(' - ')}. It plays next when it arrives.');
+  }
+
+  Widget _makeSetBox() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('Make me a set', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _setAsk,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _makeSet(),
+        decoration: const InputDecoration(
+            labelText: 'Type or say it', hintText: '1hr Burning Man set', border: OutlineInputBorder(), isDense: true),
+      ),
+      const SizedBox(height: 8),
+      FilledButton.icon(onPressed: _makeSet, icon: const Icon(Ph.playlistAdd, size: 18), label: const Text('Make it')),
+    ]);
+  }
+
+  /// The tracks on the phone that suit [vibe], with what is known for ordering.
+  List<(FlowTrack, int)> _setPool(_Vibe vibe, double lo, double hi) {
+    final words = [...vibe.genres, if (vibe.label == 'Burning Man house') 'melodic house'];
+    return [
+      for (final t in widget.library.tracks)
+        if ((t.bpm ?? 0) >= lo - 2 &&
+            (t.bpm ?? 0) <= hi + 2 &&
+            File(t.path).existsSync() &&
+            !Dislikes.instance.hasTrack(t.artist, t.title) &&
+            words.any((w) => (widget.dj.genreOf?.call(t.path) ?? t.genre).toLowerCase().contains(w)))
+          (FlowTrack(t.path, bpm: t.bpm!, key: t.key == null || t.key! < 0 ? null : CamelotKey.fromIndex(t.key!), artist: t.artist), t.durationMs),
+    ];
+  }
+
+  /// "Make me a 1hr Burning Man set": saves an ordered playlist, and fetches
+  /// more when there is not enough on the phone to fill the time.
+  Future<void> _makeSet() async {
+    final asked = _setAsk.text.trim();
+    final req = SetRequest.parse(asked, [for (final v in _vibes) v.label]);
+    final vibe = req.style != null
+        ? _vibes.firstWhere((v) => v.label == req.style)
+        : (_picked.isEmpty ? null : _vibes[_picked.first]);
+    if (vibe == null) {
+      _toast('Say a style, for example "1hr Burning Man set".');
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    var lo = 999.0, hi = 0.0;
+    for (final grp in genreGroups) {
+      for (final g in grp.$2) {
+        if (vibe.genres.contains(g.name)) {
+          lo = math.min(lo, g.min);
+          hi = math.max(hi, g.max);
+        }
+      }
+    }
+    if (hi == 0) {
+      lo = 60;
+      hi = 200;
+    }
+    final now = DateTime.now();
+    final name = SetPlaylist.nameFor(['${vibe.label} set · ${req.minutes} min'], at: now);
+    var set = orderSet(_setPool(vibe, lo, hi), req.minutes, req.arc);
+    String? id;
+    if (set.paths.isNotEmpty) id = await SetPlaylist.save(name, set.paths);
+    final shortBy = req.minutes * 60 - set.seconds;
+    if (shortBy > 0) unawaited(_fillSet(vibe, lo, hi, req, name, id, (shortBy / 270).ceil()));
+    if (!mounted) return;
+    final play = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(name),
+        content: Text(set.paths.isEmpty
+            ? 'Nothing suitable on the phone yet. Downloading now: the playlist appears in your Library as tracks arrive.'
+            : '${set.paths.length} tracks, about ${(set.seconds / 60).round()} min, saved to your Library.'
+                '${shortBy > 0 ? '\n\nThat is short of ${req.minutes} min, so more are downloading. They are added in order as they arrive.' : ''}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Close')),
+          if (set.paths.isNotEmpty) FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Play it now')),
+        ],
+      ),
+    );
+    if (play == true && mounted) await _playSet(set.paths);
+  }
+
+  Future<void> _playSet(List<String> paths) async {
+    final dj = widget.dj;
+    await MixSettings.instance.load();
+    if (!dj.automixOn) {
+      await dj.startAutomix(paths,
+          fadeSeconds: MixSettings.instance.fade,
+          startOffsetSeconds: MixSettings.instance.offset,
+          arc: FlowArc.off,
+          lengthMinutes: MixSettings.instance.length,
+          style: MixSettings.instance.style);
+      MixSettings.instance.apply(dj);
+    }
+    final msg = dj.automixPlaylist(paths);
+    if (msg != null) {
+      _toast(msg);
+    } else if (mounted) {
+      setState(() => _showChooser = false);
+    }
+  }
+
+  /// Downloads what a set is missing and re-orders its playlist as they land,
+  /// for up to 30 minutes.
+  Future<void> _fillSet(_Vibe vibe, double lo, double hi, SetRequest req, String name, String? id, int need) async {
+    try {
+      await _ensureAccount();
+      soulseek.manualDisconnect = false;
+      await SlskKeeper.instance.setEnabled(true);
+      final found = <Suggestion>[];
+      for (final g in vibe.genres.take(3)) {
+        if (found.length >= need + 3) break;
+        found.addAll(await SuggestService().underground(g, bpmMin: lo, bpmMax: hi, want: need + 3 - found.length));
+      }
+      if (found.isEmpty) return;
+      AutoFetch.instance.enqueueTracks(found, widget.library);
+      var count = _setPool(vibe, lo, hi).length;
+      for (var i = 0; i < 60; i++) {
+        await Future<void>.delayed(const Duration(seconds: 30));
+        final pool = _setPool(vibe, lo, hi);
+        if (pool.length == count) continue;
+        count = pool.length;
+        final set = orderSet(pool, req.minutes, req.arc);
+        final saved = await SetPlaylist.save(name, set.paths, id: id);
+        if (saved == null) return; // you deleted it
+        id = saved;
+        if (set.seconds >= req.minutes * 60) return;
+      }
+    } catch (e) {
+      DebugLog.add('simple', 'set fill failed: $e');
+    }
   }
 
   Widget _djBox() {
@@ -2855,6 +2991,17 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         ],
         const SizedBox(height: 6),
         _sectionLink(
+          title: 'Make a set',
+          summary: '"1hr Burning Man set"',
+          open: _makeOpen,
+          onTap: () => setState(() => _makeOpen = !_makeOpen),
+        ),
+        if (_makeOpen) ...[
+          const SizedBox(height: 10),
+          _makeSetBox(),
+        ],
+        const SizedBox(height: 6),
+        _sectionLink(
           title: 'DJ',
           summary: 'Tracks a DJ would play',
           open: _djOpen,
@@ -3204,7 +3351,7 @@ Container(
     final wait = _waitText();
     return Row(children: [
           _action(Ph.equalizer, 'EQ', () => _selSheetEq(), sel: _sel == 'EQ'),
-          _action(Ph.search, 'Request', () => _selSheet('Request', 'Request a track', Column(children: [_requestBox(running: true), const SizedBox(height: 16), _djBox()])),
+          _action(Ph.search, 'Request', () => _selSheet('Request', 'Request a track', Column(children: [_requestBox(running: true), const SizedBox(height: 16), _makeSetBox(), const SizedBox(height: 16), _djBox()])),
               sel: _sel == 'Request' || busy, sub: busy ? wait : null),
           _action(Ph.playlistAdd, 'Import', () => _selSheet('Import', 'Import a playlist', _importBox()), sel: _sel == 'Import'),
           _action(Ph.insights, 'My style', () => _selSheet('My style', 'My style', _StyleBox(onPlayNow: () => _styleFallback(force: true))),

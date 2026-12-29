@@ -65,6 +65,21 @@ class SetPlaylist {
     }
   }
 
+  /// Saves [paths] in that order as playlist [id] (a new one called [name]
+  /// when [id] is null). Returns its id, or null if it has been deleted.
+  static Future<String?> save(String name, List<String> paths, {String? id}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final store = PlaylistStore.decode(prefs.getString(_prefsKey));
+    final list = id == null ? store.create(name) : store.byId(id);
+    if (list == null) return null;
+    list.paths
+      ..clear()
+      ..addAll(paths);
+    await prefs.setString(_prefsKey, store.encode());
+    await PlaylistController.reloadAll();
+    return list.id;
+  }
+
   /// The saved playlists, newest last.
   static Future<List<Playlist>> saved() async {
     try {
