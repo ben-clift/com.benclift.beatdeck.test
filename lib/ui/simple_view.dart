@@ -287,7 +287,6 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   Timer? _keepAhead;
   DateTime _lastAsk = DateTime.fromMillisecondsSinceEpoch(0);
   bool _showChooser = false; // on the genre screen while music plays
-  bool _hub = true; // the home screen shown after the splash
   bool _welcome = true; // the pitch screen between the splash and home
   bool _introLoaded = false;
   bool _introDone = true;
@@ -784,7 +783,6 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   Future<void> _pickUp() async {
     if (_starting || _last == null) return;
     _resume = _last;
-    setState(() => _hub = false);
     await _start();
     _resume = null;
   }
@@ -804,6 +802,13 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         label: Text('Pick up where you left off\n$name  ·  $at', maxLines: 2, overflow: TextOverflow.ellipsis),
       ),
     );
+  }
+
+  Future<void> _prepareTracks() async {
+    _toast('Checking your tracks…');
+    final n = await widget.library.prepareForMixing();
+    if (!mounted) return;
+    _toast(n == 0 ? 'Every track is already scanned (${MixData.instance.count} saved).' : 'Scanned $n tracks and saved them for mixing.');
   }
 
   /// Everything this app downloaded to the phone, ready to send to Google Drive.
@@ -829,10 +834,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       r = await const MethodChannel('sidedeck/audio').invokeMethod<String>('takeLaunchRoute');
     } catch (_) {}
     if (r == 'booth' && mounted) {
-      setState(() {
-        _hub = false;
-        _showChooser = !widget.dj.automixOn;
-      });
+      setState(() => _showChooser = !widget.dj.automixOn);
     }
   }
 
@@ -3192,7 +3194,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       builder: (context, _) {
         final on = dj.automixOn;
         WidgetsBinding.instance.addPostFrameCallback((_) => _npUpdate(dj));
-        final viz = on && !_showChooser && _introDone && !_hub;
+        final viz = on && !_showChooser && _introDone && !_welcome;
         if (dj.spectrumOn != viz) {
           WidgetsBinding.instance.addPostFrameCallback((_) => dj.setSpectrumOn(viz));
         }
@@ -3207,19 +3209,13 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (!(viz && MediaQuery.of(context).orientation == Orientation.landscape)) Row(children: [
-                    if (on && !_showChooser && !_hub)
+                    if (on && !_showChooser && !_welcome)
                       IconButton(
                         tooltip: 'Back',
                         icon: const Icon(Ph.keyboardArrowDown, size: 30),
                         onPressed: () => setState(() => _showChooser = true),
-                      )
-                    else if (!_hub && _introDone)
-                      IconButton(
-                        tooltip: 'Home',
-                        icon: const Icon(Ph.arrowBack, size: 26),
-                        onPressed: () => setState(() => _hub = true),
                       ),
-                    Text(on && !_showChooser && !_hub ? 'The Booth' : 'BeatDeck',
+                    Text(on && !_showChooser && !_welcome ? 'The Booth' : 'BeatDeck',
                         style: const TextStyle(fontFamily: SideDeckTheme.label, fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: 2.2)),
                     const Spacer(),
                     ValueListenableBuilder<bool>(
@@ -3240,6 +3236,12 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                     ),
                     PopupMenuButton<String>(
                       onSelected: (v) {
+                        if (v == 'library') _showLibrary();
+                        if (v == 'upload') _uploadDownloads();
+                        if (v == 'prepare') _prepareTracks();
+                        if (v == 'cleanup') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StorageCleanupPage(library: widget.library)));
+                        if (v == 'remixes') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RemixFinderPage(library: widget.library)));
+                        if (v == 'shazam') _shazam();
                         if (v == 'log') _copyLog();
                         if (v == 'tempo') _copyTempoReport();
                         if (v == 'send') _logSettings();
@@ -3261,6 +3263,12 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                               builder: (_, snap) => Text('Test version: ${snap.data ?? '…'}'),
                             ),
                           ),
+                        const PopupMenuItem(value: 'library', child: Text('Library & playlists')),
+                        const PopupMenuItem(value: 'upload', child: Text('Upload music to Google Drive')),
+                        const PopupMenuItem(value: 'prepare', child: Text('Prepare tracks for mixing')),
+                        const PopupMenuItem(value: 'cleanup', child: Text('Free up space')),
+                        const PopupMenuItem(value: 'remixes', child: Text('Find remixes')),
+                        const PopupMenuItem(value: 'shazam', child: Text('Shazam a song')),
                         const PopupMenuItem(value: 'look', child: Text('Appearance: colours, shapes, 3D')),
                         const PopupMenuItem(value: 'projector', child: Text('Projector: visuals on a wall or TV')),
                         const PopupMenuItem(value: 'explore', child: Text('Explore: find new artists, labels and tracks')),
@@ -3277,7 +3285,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                     ),
                   ]),
                   const SizedBox(height: 8),
-                  Expanded(child: !_introLoaded ? const SizedBox.shrink() : (!_introDone ? _intro() : (_hub ? (_welcome ? _welcomeView() : _hubView(dj)) : (on && !_showChooser ? _playing(dj) : _chooser())))),
+                  Expanded(child: !_introLoaded ? const SizedBox.shrink() : (!_introDone ? _intro() : (_welcome ? _welcomeView() : (on && !_showChooser ? _playing(dj) : _chooser())))),
                   if (viz && MediaQuery.of(context).orientation == Orientation.portrait) _bottomBar(dj),
                 ],
               ),
@@ -3340,78 +3348,6 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         ),
       ),
       const SizedBox(height: 12),
-    ]);
-  }
-
-  /// Home screen: everything that used to hide in the top-right menu, plus the Booth.
-  Widget _hubView(DjController dj) {
-    Widget tile(String title, String sub, IconData icon, VoidCallback onTap, {bool primary = false}) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            padding: EdgeInsets.symmetric(vertical: primary ? 18 : 14, horizontal: 14),
-            decoration: ThemeSettings.instance.box(size: 50),
-            child: Row(children: [
-              Icon(icon, color: primary ? _green : SideDeckTheme.accentB, size: primary ? 32 : 26),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title.toUpperCase(),
-                      style: TextStyle(fontFamily: SideDeckTheme.label, fontWeight: FontWeight.w700, fontSize: primary ? 21 : 17, letterSpacing: 1.4)),
-                  const SizedBox(height: 2),
-                  Text(sub, style: TextStyle(color: _dim, fontSize: 13)),
-                ]),
-              ),
-              Icon(Icons.chevron_right, color: SideDeckTheme.accentB),
-            ]),
-          ),
-        ),
-      );
-    }
-
-    final playing = dj.automixOn;
-    return ListView(padding: const EdgeInsets.only(top: 8, bottom: 24), children: [
-      if (Expiry.expiresAt != null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10, left: 4),
-          child: FutureBuilder<String?>(
-            future: Expiry.remaining(),
-            builder: (_, snap) => Text('Test version: ${snap.data ?? '…'}', style: TextStyle(color: _dim)),
-          ),
-        ),
-      Padding(
-        padding: const EdgeInsets.only(left: 4, bottom: 12),
-        child: Text('What do you want to do?', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-      ),
-      _pickUpButton(),
-      tile('The Booth', playing ? 'Back to what is playing, or pick new genres' : 'Pick genres and start the music', Ph.equalizer,
-          () => setState(() {
-                _hub = false;
-                _showChooser = !playing;
-              }),
-          primary: true),
-      tile('Library & playlists', 'Your tracks and saved sets: play one, or send it to Drive', Ph.libraryMusic, _showLibrary),
-      tile('Upload music to Google Drive', 'Back up everything downloaded on this phone (opens the share sheet: choose Drive)', Icons.cloud_upload_outlined,
-          _uploadDownloads),
-      tile('Prepare tracks for mixing', 'Scan every track once for tempo, breaks and drops and save it to a file the mixer reads', Icons.graphic_eq,
-          () async {
-        final n = await widget.library.prepareForMixing();
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(n == 0 ? 'Every track is already scanned (${MixData.instance.count} saved).' : 'Scanned $n tracks and saved them for mixing.')));
-      }),
-      tile('Free up space', 'Delete downloads that are not house or outside 120–140 BPM (you check the list first)', Icons.cleaning_services_outlined,
-          () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StorageCleanupPage(library: widget.library)))),
-      tile('Find remixes', 'Type an artist and track, see every remix, edit and VIP, pick which to get', Icons.queue_music,
-          () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RemixFinderPage(library: widget.library)))),
-      tile('Shazam', 'Name a song, then BeatDeck fetches it and more by the artist', Icons.hearing, _shazam),
-      tile('Appearance', 'Colours, shapes, 3D', Icons.palette_outlined,
-          () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AppearancePage()))),
-      tile('Projector', 'Visuals on a wall or TV', Icons.cast, _openProjector),
-      tile('Explore', 'Find new artists, labels and tracks', Icons.travel_explore,
-          () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ExplorePage(host: fullAppFinderHost(widget.library))))),
     ]);
   }
 
@@ -3527,6 +3463,13 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         if (widget.dj.automixOn) _miniPlayer(widget.dj),
         const SizedBox(height: 12),
         _pickUpButton(),
+        _sectionLink(
+          title: 'Library & playlists',
+          summary: 'Your tracks and saved sets',
+          open: false,
+          onTap: _showLibrary,
+        ),
+        const SizedBox(height: 10),
         ListenableBuilder(
           listenable: AutoFetch.instance,
           builder: (_, __) => !AutoFetch.instance.djMode
