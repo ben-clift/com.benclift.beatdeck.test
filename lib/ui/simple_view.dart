@@ -42,6 +42,7 @@ import 'package:sidedeck/state/last_play.dart';
 import 'package:sidedeck/state/starred.dart';
 import 'package:sidedeck/suggest/dj_picks.dart';
 import 'package:sidedeck/suggest/dj_suggest.dart';
+import 'package:sidedeck/suggest/dj_lists.dart';
 import 'package:sidedeck/suggest/label_picks.dart';
 import 'package:sidedeck/suggest/stream_source.dart';
 import 'package:sidedeck/suggest/auto_fetch.dart';
@@ -1525,6 +1526,88 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       DebugLog.add('simple', 'label search failed: $e');
       if (mounted) _toast('Could not search for $name. Try again in a minute.');
     }
+  }
+
+  /// A long list of DJs for each genre and sub-genre; tap one to get their
+  /// kind of tracks.
+  Future<void> _pickDj() async {
+    final labels = [for (final i in _vibeOrder) _vibes[i].label];
+    var genre = _picked.isEmpty ? labels.first : _vibes[_picked.first].label;
+    var sub = ''; // '' is the whole genre
+    var find = '';
+    Future<List<String>>? tagged;
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
+        final subs = _vibes.firstWhere((v) => v.label == genre).genres;
+        final main = djLists[genre] ?? const <String>[];
+        bool hit(String n) => n.toLowerCase().contains(find.toLowerCase());
+        Widget row(String n) => ListTile(dense: true, title: Text(n, style: const TextStyle(fontSize: 16)), onTap: () => Navigator.pop(ctx, n));
+        Widget head(String t) => Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w700)));
+        return SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.85,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                child: Column(children: [
+                  DropdownButton<String>(
+                    isExpanded: true,
+                    value: genre,
+                    items: [for (final l in labels) DropdownMenuItem(value: l, child: Text(l))],
+                    onChanged: (v) => setS(() {
+                      genre = v!;
+                      sub = '';
+                      tagged = null;
+                    }),
+                  ),
+                  DropdownButton<String>(
+                    isExpanded: true,
+                    value: sub,
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('All of this genre')),
+                      for (final g in subs) DropdownMenuItem(value: g, child: Text(g)),
+                    ],
+                    onChanged: (v) => setS(() {
+                      sub = v!;
+                      tagged = sub.isEmpty ? null : artistsTagged(sub);
+                    }),
+                  ),
+                  TextField(
+                    decoration: const InputDecoration(prefixIcon: Icon(Ph.search, size: 18), hintText: 'Search the list', isDense: true),
+                    onChanged: (v) => setS(() => find = v),
+                  ),
+                ]),
+              ),
+              Expanded(
+                child: FutureBuilder<List<String>>(
+                  future: tagged,
+                  builder: (_, got) {
+                    final niche = sub.isEmpty ? const <String>[] : [for (final n in got.data ?? const <String>[]) if (hit(n)) n];
+                    return ListView(children: [
+                      if (sub.isNotEmpty) ...[
+                        head(got.connectionState == ConnectionState.waiting ? 'Looking up $sub…' : (niche.isEmpty ? 'Nobody found tagged $sub' : 'Known for $sub')),
+                        for (final n in niche) row(n),
+                        head('More from $genre'),
+                      ],
+                      for (final n in main)
+                        if (hit(n) && !niche.contains(n)) row(n),
+                    ]);
+                  },
+                ),
+              ),
+            ]),
+          ),
+        );
+      }),
+    );
+    if (chosen == null || !mounted) return;
+    _djName.text = chosen;
+    setState(() => _djOpen = true);
+    await _playLikeDj();
   }
 
   /// Fetches a handful of tracks the named DJ would play.
@@ -3514,6 +3597,13 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
               ),
           ]),
         ],
+        const SizedBox(height: 6),
+        _sectionLink(
+          title: 'Pick a DJ',
+          summary: 'Lists for every genre',
+          open: false,
+          onTap: _pickDj,
+        ),
         const SizedBox(height: 6),
         _sectionLink(
           title: 'Request or import',
