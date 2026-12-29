@@ -202,6 +202,37 @@ class SetPlaylist {
     });
   }
 
+  /// Tracks whose files are being cleared to make room: each playlist holding
+  /// one lists it as not downloaded yet, so it can be heard or fetched again.
+  /// [gone] is path to (artist, title).
+  static Future<void> cleared(Map<String, (String, String)> gone) {
+    return _queue = _queue.then((_) async {
+      try {
+        final waiting = await wanted();
+        for (final p in await saved()) {
+          final hit = p.paths.where(gone.containsKey).toList();
+          if (hit.isEmpty) continue;
+          final list = [...?waiting[p.id]];
+          for (final path in hit) {
+            if (!list.contains(gone[path])) list.add(gone[path]!);
+          }
+          await save(p.name, [for (final path in p.paths) if (!gone.containsKey(path)) path], id: p.id);
+          await setWanted(p.id, list);
+        }
+      } catch (e) {
+        // Room matters more than the list.
+      }
+    });
+  }
+
+  /// Artist and title of a file, from its name when the tags lack an artist.
+  static (String, String) nameOf(String artist, String title, String path) {
+    if (artist.trim().isNotEmpty) return (artist, title);
+    final file = path.split(RegExp(r'[\\/]')).last.replaceFirst(RegExp(r'\.[A-Za-z0-9]+$'), '');
+    final i = file.indexOf(' - ');
+    return i < 0 ? ('', title) : (file.substring(0, i).replaceFirst(RegExp(r'^\d+[. ]+'), ''), file.substring(i + 3));
+  }
+
   static Future<void> delete(String id) async {
     final prefs = await SharedPreferences.getInstance();
     final store = PlaylistStore.decode(prefs.getString(_prefsKey));

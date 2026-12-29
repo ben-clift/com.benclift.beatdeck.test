@@ -1,3 +1,11 @@
+/// The order group for one download: backups, then disliked, then anything
+/// already heard or a few days old, and last the new ones not yet played.
+int recycleTier({required bool backup, required bool disliked, required int plays, required Duration age}) {
+  if (backup) return 0;
+  if (disliked) return 1;
+  return plays == 0 && age < const Duration(days: 3) ? 3 : 2;
+}
+
 /// Which downloads go first when the phone needs room: backup tracks, then
 /// disliked ones, then tracks from the genres you play least, and within a
 /// genre the least played, oldest first.

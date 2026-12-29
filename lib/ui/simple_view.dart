@@ -356,6 +356,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       if (mounted) setState(() => _last = p);
     }).catchError((_) {});
     _lastTick = Timer.periodic(const Duration(seconds: 5), (_) => _saveLast());
+    SlskSetup.cleared.addListener(_sayCleared);
     WidgetsBinding.instance.addPostFrameCallback((_) => _takeRoute());
     // Read artist and genre from each file's tags so the Booth can show them.
     Future.delayed(const Duration(seconds: 3), () {
@@ -747,6 +748,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     _labelArtists.dispose();
     _djLabels.dispose();
     _lastTick?.cancel();
+    SlskSetup.cleared.removeListener(_sayCleared);
     _djYear.dispose();
     _setAsk.dispose();
     _reqGenre.dispose();
@@ -759,6 +761,11 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && _awaiting != null) _offerClipboard();
     if (state == AppLifecycleState.resumed) _takeRoute();
     if (state != AppLifecycleState.resumed) _saveLast();
+  }
+
+  void _sayCleared() {
+    final note = SlskSetup.cleared.value;
+    if (mounted && note != null) _toast(note);
   }
 
   void _saveLast() {

@@ -8,6 +8,8 @@ import 'package:sidedeck/state/legends.dart';
 import 'package:sidedeck/state/ratings.dart';
 import 'package:sidedeck/state/dislikes.dart';
 import 'package:sidedeck/state/playlist_controller.dart';
+import 'package:sidedeck/state/set_playlist.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:sidedeck/debug/debug_log.dart';
@@ -95,6 +97,9 @@ class SlskSetup {
 
   static bool _recycling = false;
 
+  /// What the last clear-out did, for the screen to show.
+  static final ValueNotifier<String?> cleared = ValueNotifier(null);
+
   /// Frees room by deleting downloaded tracks, never your own music, never
   /// starred ones, Legends, or ones on a deck or waiting in the queue. See
   /// [recycleOrder] for which go first.
@@ -134,18 +139,26 @@ class SlskSetup {
               genre: genreFamily(t.genre) ?? t.genre.toLowerCase(),
               plays: dj?.playCountOf(t.path) ?? 0,
               modifiedMs: mod(t.path).millisecondsSinceEpoch,
-              tier: backup.contains(t.path) ? 0 : (Dislikes.instance.hasPath(t.path) ? 1 : 2),
+              tier: recycleTier(
+                  backup: backup.contains(t.path),
+                  disliked: Dislikes.instance.hasPath(t.path),
+                  plays: dj?.playCountOf(t.path) ?? 0,
+                  age: DateTime.now().difference(mod(t.path))),
             )
       ]);
       var freed = 0;
       var n = 0;
+      final gone = <String, (String, String)>{};
+      final names = {for (final t in lib.tracks) t.path: SetPlaylist.nameOf(t.artist, t.title, t.path)};
       for (final path in order) {
-        if (await StorageGuard.blockReason(dir, incoming + 200 * 1024 * 1024, recycle: false) == null) break;
+        // At least 1 GB at a time, so it does not clear track by track.
+        if (freed >= 1024 * 1024 * 1024 && await StorageGuard.blockReason(dir, incoming, recycle: false) == null) break;
         try {
           final f = File(path);
           if (!await f.exists()) continue;
           final size = await f.length();
           await f.delete();
+          gone[path] = names[path]!;
           freed += size;
           n++;
           StorageGuard.forget();
@@ -153,8 +166,10 @@ class SlskSetup {
         } catch (_) {}
       }
       if (n > 0) {
+        await SetPlaylist.cleared(gone);
         await lib.removeMissing();
         await PlaylistController.reloadAll();
+        cleared.value = 'Cleared $n track${n == 1 ? '' : 's'} to make room, freed ${(freed / 1048576).round()} MB';
         DebugLog.add('storage', 'recycling freed ${(freed / 1048576).round()} MB from $n tracks');
       }
     } finally {

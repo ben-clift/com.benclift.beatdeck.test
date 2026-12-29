@@ -18,6 +18,11 @@ void main() {
     expect(SetPlaylist.isSameTrack('Nas', 'The Message', 'Grandmaster Flash - The Message.mp3'), isFalse);
   });
 
+  test('a file without an artist tag is named from the file', () {
+    expect(SetPlaylist.nameOf('', 'x', '/m/04. Nas - The Message.mp3'), ('Nas', 'The Message'));
+    expect(SetPlaylist.nameOf('Nas', 'Memory Lane', '/m/a.mp3'), ('Nas', 'Memory Lane'));
+  });
+
   test('set playlist name carries the settings and the time', () {
     final at = DateTime(2026, 12, 29, 2, 4);
     expect(SetPlaylist.nameFor(['House', 'Techno'], bpmLo: 113, bpmHi: 135, at: at), 'House + Techno · 113-135 BPM · 29 Dec 02:04');
