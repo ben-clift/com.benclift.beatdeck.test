@@ -1202,6 +1202,24 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     _toast('Looking for ${[a, t].where((x) => x.isNotEmpty).join(' - ')}. It plays next when it arrives.');
   }
 
+  /// Lists tracks of the picked genres in the set's playlist, downloaded or
+  /// not.
+  Future<void> _suggestForSet(String name, List<String> genres, double? lo, double? hi) async {
+    try {
+      final found = <Suggestion>[];
+      for (final g in genres.take(4)) {
+        found.addAll(await SuggestService().underground(g, bpmMin: lo, bpmMax: hi, want: 10));
+        if (found.length >= 24) break;
+      }
+      await SetPlaylist.suggest(name, [
+        for (final s in found)
+          if (!Dislikes.instance.hasTrack(s.artist, s.title)) (s.artist, s.title),
+      ]);
+    } catch (e) {
+      DebugLog.add('simple', 'set suggestions failed: $e');
+    }
+  }
+
   Widget _makeSetBox() {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Text('Make me a set', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
@@ -1271,7 +1289,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       builder: (ctx) => AlertDialog(
         title: Text(name),
         content: Text(set.paths.isEmpty
-            ? 'Nothing suitable on the phone yet. Downloading now: the playlist appears in your Library as tracks arrive.'
+            ? 'Nothing suitable on the phone yet. Suggestions are being added to the playlist in your Library, and downloading.'
             : '${set.paths.length} tracks, about ${(set.seconds / 60).round()} min, saved to your Library.'
                 '${shortBy > 0 ? '\n\nThat is short of ${req.minutes} min, so more are downloading. They are added in order as they arrive.' : ''}'),
         actions: [
@@ -1316,6 +1334,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         found.addAll(await SuggestService().underground(g, bpmMin: lo, bpmMax: hi, want: need + 3 - found.length));
       }
       if (found.isEmpty) return;
+      id ??= await SetPlaylist.save(name, const []);
+      if (id != null) await SetPlaylist.setWanted(id, [for (final s in found) (s.artist, s.title)]);
       AutoFetch.instance.enqueueTracks(found, widget.library);
       var count = _setPool(vibe, lo, hi).length;
       for (var i = 0; i < 60; i++) {
@@ -1740,6 +1760,15 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           ],
           () => dj.automixOn,
         ));
+        unawaited(_suggestForSet(
+            SetPlaylist.nameFor([for (final v in vibes) v.label],
+                bpmLo: _bpmAny ? null : _bpm.start.round(),
+                bpmHi: _bpmAny ? null : _bpm.end.round(),
+                decade: _decade,
+                at: DateTime.now()),
+            genres,
+            _bpmAny ? null : _bpm.start,
+            _bpmAny ? null : _bpm.end));
       }
       if (dj.automixOn && req && hadMusic) {
         dj.armPlayNext();
@@ -1869,7 +1898,29 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     RangeValues? bpm;
     Playlist? list;
     var lists = <Playlist>[];
-    final listsRead = SetPlaylist.saved().then((l) => lists = [for (final p in l.reversed) if (p.paths.isNotEmpty) p]);
+    var wanted = <String, List<(String, String)>>{};
+    final listsRead = () async {
+      wanted = await SetPlaylist.wanted();
+      final saved = await SetPlaylist.saved();
+      // Suggestions that have since been downloaded join their playlist.
+      for (final p in saved) {
+        final left = <(String, String)>[];
+        for (final w in wanted[p.id] ?? const <(String, String)>[]) {
+          final got = lib.tracks.where((t) => SetPlaylist.isSameTrack(w.$1, w.$2, '${t.artist} ${t.title} ${t.path.split('/').last}'));
+          if (got.isEmpty) {
+            left.add(w);
+          } else if (!p.paths.contains(got.first.path)) {
+            p.paths.add(got.first.path);
+          }
+        }
+        if (left.length != (wanted[p.id]?.length ?? 0)) {
+          await SetPlaylist.save(p.name, p.paths, id: p.id);
+          await SetPlaylist.setWanted(p.id, left);
+          wanted[p.id] = left;
+        }
+      }
+      lists = [for (final p in saved.reversed) if (p.paths.isNotEmpty || (wanted[p.id] ?? const []).isNotEmpty) p];
+    }();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1959,7 +2010,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                               items: [
                                 const DropdownMenuItem(value: '', child: Text('All tracks')),
                                 for (final p in lists)
-                                  DropdownMenuItem(value: p.id, child: Text('${p.name} (${p.paths.length})', overflow: TextOverflow.ellipsis)),
+                                  DropdownMenuItem(value: p.id, child: Text('${p.name} (${p.paths.length}${(wanted[p.id] ?? const []).isEmpty ? '' : ' + ${wanted[p.id]!.length} to get'})', overflow: TextOverflow.ellipsis)),
                               ],
                               onChanged: (v) => setS(() => list = lists.where((p) => p.id == v).firstOrNull),
                             ),
@@ -1987,6 +2038,13 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                         lists.removeWhere((p) => p.id == gone.id);
                         if (ctx.mounted) setS(() => list = null);
                       },
+                    ),
+                  if (list != null && (wanted[list!.id] ?? const []).isNotEmpty)
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), visualDensity: VisualDensity.compact),
+                      icon: const Icon(Icons.download, size: 18),
+                      label: Text('Get ${wanted[list!.id]!.length} suggested'),
+                      onPressed: () => _getSuggested(wanted[list!.id]!),
                     ),
                   if (list != null && shown.isNotEmpty)
                     OutlinedButton.icon(
@@ -2162,12 +2220,40 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
               ),
               const Divider(height: 8),
               Expanded(
-                child: shown.isEmpty
+                child: shown.isEmpty && (list == null || (wanted[list!.id] ?? const []).isEmpty)
                     ? Center(child: Text('No tracks match those filters.', style: TextStyle(color: _dim)))
                     : ListView.builder(
                         controller: scroll,
-                        itemCount: shown.length,
+                        itemCount: shown.length + (list == null ? 0 : (wanted[list!.id] ?? const []).length),
                         itemBuilder: (_, i) {
+                          if (i >= shown.length) {
+                            final id = list!.id;
+                            final w = wanted[id]![i - shown.length];
+                            return ListTile(
+                              dense: true,
+                              leading: const Icon(Icons.cloud_download_outlined),
+                              title: Text('${w.$1} - ${w.$2}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                              subtitle: Text('Suggested, not downloaded yet', style: TextStyle(color: _dim)),
+                              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: 'Download it',
+                                  icon: const Icon(Icons.download, size: 20),
+                                  onPressed: () => _getSuggested([w]),
+                                ),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: 'Take out of this playlist',
+                                  icon: const Icon(Icons.close, size: 20),
+                                  onPressed: () async {
+                                    wanted[id] = [...wanted[id]!]..remove(w);
+                                    await SetPlaylist.setWanted(id, wanted[id]!);
+                                    if (ctx.mounted) setS(() {});
+                                  },
+                                ),
+                              ]),
+                            );
+                          }
                           final t = shown[i];
                           final sub = [
                             if (t.artist.isNotEmpty) t.artist,
@@ -2259,6 +2345,15 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
 
   /// A playlist track that does not work: offer others like it from the
   /// phone, or download a new one, and put the choice in the same place.
+  /// Downloads suggested playlist tracks.
+  Future<void> _getSuggested(List<(String, String)> tracks) async {
+    _toast(tracks.length == 1 ? 'Getting it…' : 'Getting ${tracks.length} tracks…');
+    await _ensureAccount();
+    soulseek.manualDisconnect = false;
+    await SlskKeeper.instance.setEnabled(true);
+    AutoFetch.instance.enqueueTracks([for (final t in tracks) Suggestion(t.$1, t.$2, 0, 'your request')], widget.library);
+  }
+
   Future<void> _suggestInstead(BuildContext sheet, Playlist list, LibraryTrack old, VoidCallback changed) async {
     final dj = widget.dj;
     String gOf(LibraryTrack t) => (dj.genreOf?.call(t.path) ?? t.genre).trim().toLowerCase();

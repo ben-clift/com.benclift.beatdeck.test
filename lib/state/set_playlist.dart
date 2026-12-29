@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -105,11 +106,67 @@ class SetPlaylist {
     if (into != null && !paths.contains(into)) paths.insert(at, into);
   }
 
+  // ---- Suggestions: tracks in a playlist that are not downloaded yet. ------
+  static const _wantedKey = 'playlist_wanted_v1';
+
+  /// Playlist id -> its suggested (artist, title) pairs.
+  static Future<Map<String, List<(String, String)>>> wanted() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_wantedKey);
+      return {
+        for (final e in (jsonDecode(raw ?? '{}') as Map).entries)
+          '${e.key}': [for (final t in (e.value as List)) (t[0] as String, t[1] as String)],
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<void> setWanted(String id, List<(String, String)> tracks) async {
+    final all = await wanted();
+    if (tracks.isEmpty) {
+      all.remove(id);
+    } else {
+      all[id] = tracks;
+    }
+    await (await SharedPreferences.getInstance()).setString(
+        _wantedKey,
+        jsonEncode({
+          for (final e in all.entries) e.key: [for (final t in e.value) [t.$1, t.$2]],
+        }));
+  }
+
+  /// Adds suggestions to the set's playlist, making it if nothing on the phone
+  /// had made it yet.
+  static Future<void> suggest(String name, List<(String, String)> tracks) async {
+    if (tracks.isEmpty) return;
+    var id = _id;
+    if (id == null) {
+      id = _id = await save(name, const []);
+    }
+    if (id != null) await setWanted(id, tracks);
+  }
+
+  /// True when [file] (a title, artist and path run together) is that song:
+  /// it has the first artist and every word of the title.
+  static bool isSameTrack(String artist, String title, String file) {
+    List<String> words(String s) => s
+        .toLowerCase()
+        .replaceAll(RegExp(r'[(\[][^)\]]*(original|extended|radio|feat)[^)\]]*[)\]]'), ' ')
+        .split(RegExp(r'[^a-z0-9\u00c0-\u024f]+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    final have = words(file).toSet();
+    final want = [...words(artist.split(RegExp(r',|&| feat| ft\.')).first), ...words(title)];
+    return want.isNotEmpty && want.every(have.contains);
+  }
+
   static Future<void> delete(String id) async {
     final prefs = await SharedPreferences.getInstance();
     final store = PlaylistStore.decode(prefs.getString(_prefsKey));
     if (!store.delete(id)) return;
     await prefs.setString(_prefsKey, store.encode());
+    await setWanted(id, const []);
     await PlaylistController.reloadAll();
   }
 
