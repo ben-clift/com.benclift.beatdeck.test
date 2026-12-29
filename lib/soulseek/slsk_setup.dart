@@ -17,6 +17,7 @@ import 'package:sidedeck/soulseek/slsk_keeper.dart';
 import 'package:sidedeck/soulseek/soulseek_client.dart';
 import 'package:sidedeck/suggest/auto_fetch.dart';
 import 'package:sidedeck/soulseek/storage_guard.dart';
+import 'package:sidedeck/soulseek/recycle_order.dart';
 import 'package:sidedeck/state/dj_controller.dart';
 import 'package:sidedeck/state/library_controller.dart';
 
@@ -95,8 +96,8 @@ class SlskSetup {
   static bool _recycling = false;
 
   /// Frees room by deleting downloaded tracks, never your own music, never
-  /// starred or loaded ones. Order: Backup tracks first, then disliked ones,
-  /// then the least played (older than a day, so fresh downloads survive).
+  /// starred ones, Legends, or ones on a deck or waiting in the queue. See
+  /// [recycleOrder] for which go first.
   static Future<void> recycle(LibraryController lib, int incoming) async {
     if (_recycling) return;
     _recycling = true;
@@ -104,51 +105,51 @@ class SlskSetup {
       final dir = dirFor(lib);
       await Ratings.instance.load();
       await Legends.instance.load();
+      await dj?.loadPlayCounts();
       final backup = await BackupTracks.paths();
       final onDeck = <String>{
         for (var i = 0; i < 2; i++) if ((dj?.deck(i).path ?? '').isNotEmpty) dj!.deck(i).path!,
       };
       bool mine(String path) =>
           (dir.isNotEmpty && path.startsWith(dir)) || AutoFetch.instance.wasFetched(path);
-      final cand = [
-        for (final t in lib.tracks)
-          if (mine(t.path) && !onDeck.contains(t.path) && Ratings.instance.starsOf(t.path) == 0 && !Legends.instance.has(t.path)) t
-      ];
-      int tier(LibraryTrack t) {
-        if (backup.contains(t.path)) return 0;
-        if (Dislikes.instance.hasPath(t.path)) return 1;
-        return 2;
-      }
-      DateTime mod(LibraryTrack t) {
+      DateTime mod(String path) {
         try {
-          return File(t.path).lastModifiedSync();
+          return File(path).lastModifiedSync();
         } catch (_) {
           return DateTime.now();
         }
       }
-      final dayAgo = DateTime.now().subtract(const Duration(days: 1));
-      final order = cand.where((t) => tier(t) < 2 || mod(t).isBefore(dayAgo)).toList()
-        ..sort((a, b) {
-          final ta = tier(a), tb = tier(b);
-          if (ta != tb) return ta.compareTo(tb);
-          final pa = dj?.playCountOf(a.path) ?? 0, pb = dj?.playCountOf(b.path) ?? 0;
-          if (pa != pb) return pa.compareTo(pb);
-          return mod(a).compareTo(mod(b));
-        });
+      // A track that has only just arrived gets an hour to be played.
+      final fresh = DateTime.now().subtract(const Duration(hours: 1));
+      final order = recycleOrder([
+        for (final t in lib.tracks)
+          if (mine(t.path) &&
+              !onDeck.contains(t.path) &&
+              !(dj?.inAutomixQueue(t.path) ?? false) &&
+              Ratings.instance.starsOf(t.path) == 0 &&
+              !Legends.instance.has(t.path) &&
+              (backup.contains(t.path) || Dislikes.instance.hasPath(t.path) || mod(t.path).isBefore(fresh)))
+            (
+              path: t.path,
+              genre: genreFamily(t.genre) ?? t.genre.toLowerCase(),
+              plays: dj?.playCountOf(t.path) ?? 0,
+              modifiedMs: mod(t.path).millisecondsSinceEpoch,
+              tier: backup.contains(t.path) ? 0 : (Dislikes.instance.hasPath(t.path) ? 1 : 2),
+            )
+      ]);
       var freed = 0;
       var n = 0;
-      for (final t in order) {
-        if (await StorageGuard.blockReason(dir, incoming, recycle: false) == null) break;
+      for (final path in order) {
+        if (await StorageGuard.blockReason(dir, incoming + 200 * 1024 * 1024, recycle: false) == null) break;
         try {
-          final f = File(t.path);
+          final f = File(path);
           if (!await f.exists()) continue;
           final size = await f.length();
           await f.delete();
           freed += size;
           n++;
           StorageGuard.forget();
-          DebugLog.add('storage',
-              'recycled (${const ['backup', 'disliked', 'least played'][tier(t)]}): ${t.path.split(RegExp(r'[\\/]')).last}');
+          DebugLog.add('storage', 'recycled: ${path.split(RegExp(r'[\\/]')).last}');
         } catch (_) {}
       }
       if (n > 0) {
