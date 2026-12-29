@@ -49,9 +49,15 @@ Future<List<String>> artistsTagged(String subGenre) async {
     if (DateTime.now().millisecondsSinceEpoch - (hit['at'] as num) < const Duration(days: 7).inMilliseconds) return old;
   } catch (_) {}
   try {
-    final r = await http.get(
-        Uri.https('musicbrainz.org', '/ws/2/artist/', {'query': 'tag:"${subGenre.replaceAll('"', '')}"', 'fmt': 'json', 'limit': '40'}),
-        headers: const {'User-Agent': 'BeatDeck/1.0 (personal DJ app)'}).timeout(const Duration(seconds: 20));
+    final url = Uri.https('musicbrainz.org', '/ws/2/artist/', {'query': 'tag:"${subGenre.replaceAll('"', '')}"', 'fmt': 'json', 'limit': '40'});
+    Future<http.Response> ask() =>
+        http.get(url, headers: const {'User-Agent': 'BeatDeck/1.0 (personal DJ app)'}).timeout(const Duration(seconds: 20));
+    var r = await ask();
+    // It answers "busy" now and then: wait a moment and ask again.
+    for (var i = 1; i < 3 && r.statusCode == 503; i++) {
+      await Future<void>.delayed(Duration(seconds: 2 * i));
+      r = await ask();
+    }
     if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
     final names = [
       for (final a in (jsonDecode(utf8.decode(r.bodyBytes))['artists'] as List))

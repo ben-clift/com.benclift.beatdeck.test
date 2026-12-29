@@ -1458,14 +1458,16 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       valueListenable: names,
       builder: (_, list, __) => list.isEmpty
           ? const SizedBox.shrink()
-          : Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontSize: 14, color: Color(0xFFB8B3AA))),
+          : ExpansionTile(
+              tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+              title: Text('$title (${list.length})', style: const TextStyle(fontSize: 14)),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              expandedAlignment: Alignment.centerLeft,
+              children: [
                 Wrap(spacing: 8, runSpacing: 4, children: [
                   for (final n in list) ActionChip(label: Text(n), onPressed: () => onTap(n)),
                 ]),
-              ]),
+              ],
             ),
     );
   }
@@ -1482,7 +1484,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       ),
       const SizedBox(height: 8),
       FilledButton.icon(onPressed: _searchLabel, icon: const Icon(Ph.search, size: 18), label: const Text('Find artists and tracks')),
-      _nameChips(_labelArtists, 'Artists on the label (tap for their kind of tracks)', (artist) {
+      _nameChips(_labelArtists, 'Artists on the label', (artist) {
         _djName.text = artist;
         setState(() => _djOpen = true);
         _playLikeDj();
@@ -1587,7 +1589,17 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                   future: tagged,
                   builder: (_, got) {
                     final niche = sub.isEmpty ? const <String>[] : [for (final n in got.data ?? const <String>[]) if (hit(n)) n];
+                    final liked = sub.isEmpty && find.isEmpty
+                        ? suggestDjs([for (final i in _picked) _vibes[i].label], scene: _scene)
+                        : const <String>[];
                     return ListView(children: [
+                      if (liked.isNotEmpty) ...[
+                        ExpansionTile(
+                          title: const Text('Suggested for your settings'),
+                          children: [for (final n in liked) row(n)],
+                        ),
+                        head(genre),
+                      ],
                       if (sub.isNotEmpty) ...[
                         head(got.connectionState == ConnectionState.waiting ? 'Looking up $sub…' : (niche.isEmpty ? 'Nobody found tagged $sub' : 'Known for $sub')),
                         for (final n in niche) row(n),
@@ -3581,26 +3593,10 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           ),
         ]),
         ],
-        if (suggestDjs([for (final i in _picked) _vibes[i].label], scene: _scene).isNotEmpty) ...[
-          const SizedBox(height: 10),
-          const Text('DJs you might like with these settings', style: TextStyle(fontSize: 14, color: Color(0xFFB8B3AA))),
-          const SizedBox(height: 4),
-          Wrap(spacing: 8, runSpacing: 4, children: [
-            for (final name in suggestDjs([for (final i in _picked) _vibes[i].label], scene: _scene))
-              ActionChip(
-                label: Text(name),
-                // Opens the DJ section with the name filled in.
-                onPressed: () => setState(() {
-                  _djName.text = name;
-                  _djOpen = true;
-                }),
-              ),
-          ]),
-        ],
         const SizedBox(height: 6),
         _sectionLink(
           title: 'Pick a DJ',
-          summary: 'Lists for every genre',
+          summary: 'Every genre and sub-genre',
           open: false,
           onTap: _pickDj,
         ),
