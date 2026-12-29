@@ -838,6 +838,9 @@ class DjController extends ChangeNotifier {
   /// True for a track that came from a request, import, screenshot or link.
   bool Function(String path)? requestedPath;
 
+  /// A track you asked for by name (not just one in your own folder).
+  bool Function(String path)? askedByName;
+
   /// Unknown-genre tracks the user pressed in the waiting queue.
   final Set<String> _userOk = {};
 
@@ -856,7 +859,7 @@ class DjController extends ChangeNotifier {
     final pg = pickedGenres?.call() ?? const <String>[];
     if (pg.isNotEmpty &&
         !_userOk.contains(path) &&
-        !AutoFetch.instance.isRequested(path) &&
+        !(askedByName?.call(path) ?? false) &&
         !isPickedGenre(genreOf?.call(path) ?? '', pg)) {
       return false;
     }

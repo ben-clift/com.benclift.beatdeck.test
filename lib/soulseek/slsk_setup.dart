@@ -184,6 +184,7 @@ class SlskSetup {
     dj?.rejectUnknownKind = () => false; // tracks with no genre tag play like any other
     dj?.requestedPath = (path) =>
         AutoFetch.instance.isRequested(path) || (lib.folderPath != null && lib.folderPath!.isNotEmpty && path.startsWith(lib.folderPath!));
+    dj?.askedByName = (path) => AutoFetch.instance.isRequested(path);
     dj?.bandsMode = () => AutoFetch.instance.bandsPicked;
     dj?.genreOf = (path) {
       final g = lib.genreOf(path);
