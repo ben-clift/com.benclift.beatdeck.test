@@ -1323,7 +1323,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         final pool = _setPool(vibe, lo, hi);
         if (pool.length == count) continue;
         count = pool.length;
-        final set = orderSet(pool, req.minutes, req.arc);
+        final set = orderSet([for (final p in pool) if (!SetPlaylist.removed.contains(p.$1.path)) p], req.minutes, req.arc);
         final saved = await SetPlaylist.save(name, set.paths, id: id);
         if (saved == null) return; // you deleted it
         id = saved;
@@ -2141,7 +2141,29 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                             selectedColor: SideDeckTheme.accentA,
                             selectedTileColor: const Color(0xFF3A2218),
                             leading: Icon(now ? Ph.equalizer : (MacSync.instance.isStub(t.path) ? Icons.cloud_outlined : (dj.playedRecently(t.path) ? Ph.checkCircleOutline : Ph.playArrow))),
-                            trailing: inList && !now ? Text('${dj.playlist!.indexOf(t.path) + 1}', style: TextStyle(fontFamily: SideDeckTheme.mono, color: _dim)) : null,
+                            trailing: list != null
+                                ? Row(mainAxisSize: MainAxisSize.min, children: [
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      tooltip: 'Suggest another instead',
+                                      icon: const Icon(Icons.swap_horiz, size: 20),
+                                      onPressed: () => _suggestInstead(ctx, list!, t, () {
+                                        if (ctx.mounted) setS(() {});
+                                      }),
+                                    ),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      tooltip: 'Take out of this playlist',
+                                      icon: const Icon(Icons.close, size: 20),
+                                      onPressed: () async {
+                                        dj.automixRemove(t.path);
+                                        final left = await SetPlaylist.swap(list!.id, t.path);
+                                        if (left != null) SetPlaylist.replaceIn(list!.paths, t.path, null);
+                                        if (ctx.mounted) setS(() {});
+                                      },
+                                    ),
+                                  ])
+                                : (inList && !now ? Text('${dj.playlist!.indexOf(t.path) + 1}', style: TextStyle(fontFamily: SideDeckTheme.mono, color: _dim)) : null),
                             title: Text((AutoFetch.instance.isStyle(t.path) ? 'MS  ' : '') + t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                             subtitle: sub.isEmpty ? null : Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis),
                             onTap: () {
@@ -2191,6 +2213,88 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  /// A playlist track that does not work: offer others like it from the
+  /// phone, or download a new one, and put the choice in the same place.
+  Future<void> _suggestInstead(BuildContext sheet, Playlist list, LibraryTrack old, VoidCallback changed) async {
+    final dj = widget.dj;
+    String gOf(LibraryTrack t) => (dj.genreOf?.call(t.path) ?? t.genre).trim().toLowerCase();
+    final genre = gOf(old);
+    final bpm = old.bpm ?? 0;
+    bool like(LibraryTrack t) =>
+        t.path != old.path &&
+        !list.paths.contains(t.path) &&
+        !SetPlaylist.removed.contains(t.path) &&
+        !Dislikes.instance.hasTrack(t.artist, t.title) &&
+        File(t.path).existsSync() &&
+        (genre.isEmpty || genresSimilar(gOf(t), genre) && gOf(t).isNotEmpty) &&
+        (bpm <= 0 || ((t.bpm ?? 0) - bpm).abs() <= 5);
+    final near = [for (final t in widget.library.tracks) if (like(t)) t]
+      ..sort((a, b) {
+        final g = (gOf(a) == genre ? 0 : 1).compareTo(gOf(b) == genre ? 0 : 1);
+        return g != 0 ? g : ((a.bpm ?? 0) - bpm).abs().compareTo(((b.bpm ?? 0) - bpm).abs());
+      });
+
+    Future<void> put(String path) async {
+      dj.automixRemove(old.path);
+      final now = await SetPlaylist.swap(list.id, old.path, path);
+      if (now != null) SetPlaylist.replaceIn(list.paths, old.path, path);
+      changed();
+    }
+
+    final pick = await showDialog<String>(
+      context: sheet,
+      builder: (ctx) => SimpleDialog(
+        title: Text('Instead of ${old.title}', maxLines: 2, overflow: TextOverflow.ellipsis),
+        children: [
+          for (final t in near.take(5))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, t.path),
+              child: Text('${t.artist.isEmpty ? '' : '${t.artist} - '}${t.title}  ·  ${(t.bpm ?? 0).round()} BPM',
+                  maxLines: 2, overflow: TextOverflow.ellipsis),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, ''),
+            child: const Text('Download a new one', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+    if (pick == null) return;
+    if (pick.isNotEmpty) {
+      await put(pick);
+      return;
+    }
+    final want = genre.isNotEmpty ? genre : genreForBpm(bpm > 0 ? bpm : 124);
+    _toast('Looking for another $want track. It takes this place when it arrives.');
+    try {
+      final found = await SuggestService()
+          .underground(want, bpmMin: bpm > 0 ? bpm - 4 : null, bpmMax: bpm > 0 ? bpm + 4 : null, want: 3);
+      if (found.isEmpty) {
+        _toast('Nothing new found for $want.');
+        return;
+      }
+      final before = {for (final t in widget.library.tracks) t.path};
+      await _ensureAccount();
+      soulseek.manualDisconnect = false;
+      await SlskKeeper.instance.setEnabled(true);
+      AutoFetch.instance.enqueueTracks([found.first], widget.library);
+      final words = found.first.title.toLowerCase().split(RegExp(r'[^a-z0-9]+')).where((w) => w.length > 2);
+      for (var i = 0; i < 60; i++) {
+        await Future<void>.delayed(const Duration(seconds: 5));
+        final got = widget.library.tracks.where((t) =>
+            !before.contains(t.path) && words.every((w) => '${t.title} ${t.path}'.toLowerCase().contains(w)));
+        if (got.isNotEmpty) {
+          await put(got.first.path);
+          return;
+        }
+      }
+      _toast('The new track has not arrived. Try another.');
+    } catch (e) {
+      DebugLog.add('simple', 'suggest instead failed: $e');
+      _toast('Could not search for another track.');
+    }
   }
 
   void _showStarred() {

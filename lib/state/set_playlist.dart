@@ -12,6 +12,9 @@ class SetPlaylist {
 
   static const _prefsKey = 'local_playlists';
   static Timer? _timer;
+
+  /// Taken out by hand: never put back by the set that is still running.
+  static final Set<String> removed = {};
   static String? _id;
 
   /// For example "House +2 · 113-135 BPM · 29 Dec 02:14".
@@ -55,7 +58,7 @@ class SetPlaylist {
       }
       var changed = false;
       for (final p in paths) {
-        if (File(p).existsSync() && store.add(id, p)) changed = true;
+        if (!removed.contains(p) && File(p).existsSync() && store.add(id, p)) changed = true;
       }
       if (!changed) return;
       await prefs.setString(_prefsKey, store.encode());
@@ -78,6 +81,28 @@ class SetPlaylist {
     await prefs.setString(_prefsKey, store.encode());
     await PlaylistController.reloadAll();
     return list.id;
+  }
+
+  /// Takes [out] from playlist [id] and, when [into] is given, puts that
+  /// track in the same place. Returns the tracks now in it.
+  static Future<List<String>?> swap(String id, String out, [String? into]) async {
+    removed.add(out);
+    if (into != null) removed.remove(into);
+    final prefs = await SharedPreferences.getInstance();
+    final store = PlaylistStore.decode(prefs.getString(_prefsKey));
+    final list = store.byId(id);
+    if (list == null) return null;
+    replaceIn(list.paths, out, into);
+    await prefs.setString(_prefsKey, store.encode());
+    await PlaylistController.reloadAll();
+    return list.paths;
+  }
+
+  static void replaceIn(List<String> paths, String out, String? into) {
+    final at = paths.indexOf(out);
+    if (at < 0) return;
+    paths.removeAt(at);
+    if (into != null && !paths.contains(into)) paths.insert(at, into);
   }
 
   /// The saved playlists, newest last.
