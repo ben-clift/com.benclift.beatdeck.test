@@ -41,6 +41,7 @@ import 'package:sidedeck/state/set_playlist.dart';
 import 'package:sidedeck/state/starred.dart';
 import 'package:sidedeck/suggest/dj_picks.dart';
 import 'package:sidedeck/suggest/dj_suggest.dart';
+import 'package:sidedeck/suggest/label_picks.dart';
 import 'package:sidedeck/suggest/stream_source.dart';
 import 'package:sidedeck/suggest/auto_fetch.dart';
 import 'package:sidedeck/suggest/genres.dart';
@@ -308,6 +309,10 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   bool _optionsOpen = false;
   bool _reqOpen = false;
   bool _djOpen = false;
+  bool _labelOpen = false;
+  final _labelName = TextEditingController();
+  final _labelArtists = ValueNotifier<List<String>>(const []);
+  final _djLabels = ValueNotifier<List<String>>(const []);
   final _djYear = ValueNotifier<int>(0); // 0 = any year
   bool _makeOpen = false;
   final _setAsk = TextEditingController();
@@ -730,6 +735,9 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     _artist.dispose();
     _track.dispose();
     _djName.dispose();
+    _labelName.dispose();
+    _labelArtists.dispose();
+    _djLabels.dispose();
     _djYear.dispose();
     _setAsk.dispose();
     _reqGenre.dispose();
@@ -1381,7 +1389,88 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       ),
       const SizedBox(height: 8),
       FilledButton.icon(onPressed: _playLikeDj, icon: const Icon(Ph.search, size: 18), label: const Text('Get their kind of tracks')),
+      _nameChips(_djLabels, 'Labels they release on', (label) {
+        _labelName.text = label;
+        setState(() => _labelOpen = true);
+        _searchLabel();
+      }),
     ]);
+  }
+
+  /// Names found by a search, as buttons. Redraws inside sheets too.
+  Widget _nameChips(ValueNotifier<List<String>> names, String title, void Function(String) onTap) {
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: names,
+      builder: (_, list, __) => list.isEmpty
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(fontSize: 14, color: Color(0xFFB8B3AA))),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final n in list) ActionChip(label: Text(n), onPressed: () => onTap(n)),
+                ]),
+              ]),
+            ),
+    );
+  }
+
+  Widget _labelBox() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('What is on this record label?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _labelName,
+        textInputAction: TextInputAction.search,
+        onSubmitted: (_) => _searchLabel(),
+        decoration: const InputDecoration(labelText: 'Record label', border: OutlineInputBorder(), isDense: true),
+      ),
+      const SizedBox(height: 8),
+      FilledButton.icon(onPressed: _searchLabel, icon: const Icon(Ph.search, size: 18), label: const Text('Find artists and tracks')),
+      _nameChips(_labelArtists, 'Artists on the label (tap for their kind of tracks)', (artist) {
+        _djName.text = artist;
+        setState(() => _djOpen = true);
+        _playLikeDj();
+      }),
+    ]);
+  }
+
+  /// Looks a label up: shows its artists, saves its tracks as a playlist and
+  /// fetches a few of the newest.
+  Future<void> _searchLabel() async {
+    final name = _labelName.text.trim();
+    if (name.isEmpty) {
+      _toast("Type a record label's name first.");
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    _labelArtists.value = const [];
+    _toast('Researching $name…');
+    try {
+      final found = await LabelPicks().tracks(name);
+      if (!mounted) return;
+      if (found.isEmpty) {
+        _toast('No releases found for $name. Check the spelling.');
+        return;
+      }
+      _labelArtists.value = LabelPicks.artistsOf(found).take(14).toList();
+      final keep = [
+        for (final t in found)
+          if (!Dislikes.instance.hasTrack(t.artist, t.title)) (t.artist, t.title),
+      ].take(120).toList();
+      final list = '$name · label picks';
+      await SetPlaylist.saveSuggestions(list, keep,
+          [for (final t in widget.library.tracks) (t.path, '${t.artist} ${t.title} ${t.path.split('/').last}')]);
+      await _ensureAccount();
+      soulseek.manualDisconnect = false;
+      await SlskKeeper.instance.setEnabled(true);
+      final picks = (keep.take(30).toList()..shuffle()).take(8).toList();
+      AutoFetch.instance.enqueueTracks([for (final p in picks) Suggestion(p.$1, p.$2, 0, 'Like $name')], widget.library);
+      _toast('Getting ${picks.length} from $name. ${keep.length} tracks are in the playlist "$list".');
+    } catch (e) {
+      DebugLog.add('simple', 'label search failed: $e');
+      if (mounted) _toast('Could not search for $name. Try again in a minute.');
+    }
   }
 
   /// Fetches a handful of tracks the named DJ would play.
@@ -1395,6 +1484,10 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     final year = _djYear.value;
     final when = year == 0 ? '' : ' in $year';
     _toast('Finding what $name played$when…');
+    _djLabels.value = const [];
+    unawaited(LabelPicks().labelsOf(name).then((l) {
+      if (mounted) _djLabels.value = l;
+    }));
     try {
       final found = await DjPicks().tracks(name, year: year);
       if (!mounted) return;
@@ -3352,6 +3445,17 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         ],
         const SizedBox(height: 6),
         _sectionLink(
+          title: 'Record label',
+          summary: 'Its artists and tracks',
+          open: _labelOpen,
+          onTap: () => setState(() => _labelOpen = !_labelOpen),
+        ),
+        if (_labelOpen) ...[
+          const SizedBox(height: 10),
+          _labelBox(),
+        ],
+        const SizedBox(height: 6),
+        _sectionLink(
           title: 'Projector',
           summary: 'Visuals on a wall or TV',
           open: false,
@@ -3690,7 +3794,7 @@ Container(
     final wait = _waitText();
     return Row(children: [
           _action(Ph.equalizer, 'EQ', () => _selSheetEq(), sel: _sel == 'EQ'),
-          _action(Ph.search, 'Request', () => _selSheet('Request', 'Request a track', Column(children: [_requestBox(running: true), const SizedBox(height: 16), _makeSetBox(), const SizedBox(height: 16), _djBox()])),
+          _action(Ph.search, 'Request', () => _selSheet('Request', 'Request a track', Column(children: [_requestBox(running: true), const SizedBox(height: 16), _makeSetBox(), const SizedBox(height: 16), _djBox(), const SizedBox(height: 16), _labelBox()])),
               sel: _sel == 'Request' || busy, sub: busy ? wait : null),
           _action(Ph.playlistAdd, 'Import', () => _selSheet('Import', 'Import a playlist', _importBox()), sel: _sel == 'Import'),
           _action(Ph.insights, 'My style', () => _selSheet('My style', 'My style', _StyleBox(onPlayNow: () => _styleFallback(force: true))),
