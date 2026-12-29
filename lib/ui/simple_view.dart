@@ -1897,6 +1897,9 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
               for (final t in all)
                 if (passes(t) && !_pendingDelete.contains(t.path) && (genre.isEmpty || gOf(t).trim().toLowerCase() == genre)) t,
             ]..sort((a, b) {
+                if (sortMode == 0 && list != null) {
+                  return list!.paths.indexOf(a.path).compareTo(list!.paths.indexOf(b.path));
+                }
                 if (sortMode != 0) {
                   // Tracks with no tempo go last.
                   final ab = (a.bpm ?? 0) > 0 ? a.bpm! : (sortMode == 1 ? 9999.0 : -1.0);
@@ -1943,6 +1946,13 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                             ),
                           ),
                   ),
+                  if (list != null && shown.isNotEmpty)
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), visualDensity: VisualDensity.compact),
+                      icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                      label: const Text('Send to Drive'),
+                      onPressed: () => showExportSheet(context, shown, lib: lib, playlistId: list!.id),
+                    ),
                   FilterChip(
                     avatar: const Icon(Icons.cloud_outlined, size: 16),
                     label: Text('MAC ${all.where((t) => MacSync.instance.isMac(t.path)).length}'),
@@ -1964,7 +1974,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                     initialValue: sortMode,
                     onSelected: (v) => setS(() => sortMode = v),
                     itemBuilder: (_) => const [
-                      PopupMenuItem(value: 0, child: Text('A to Z')),
+                      PopupMenuItem(value: 0, child: Text('A to Z (a playlist keeps its order)')),
                       PopupMenuItem(value: 1, child: Text('BPM, slowest first')),
                       PopupMenuItem(value: 2, child: Text('BPM, fastest first')),
                     ],
@@ -1975,7 +1985,13 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                       icon: const Icon(Ph.playArrow, size: 18),
                       label: Text(dj.playlistActive ? 'Restart ${shown.length}' : 'Play ${shown.length}'),
                       onPressed: () {
-                        final msg = dj.automixPlaylist([for (final t in shown) t.path]);
+                        final paths = [for (final t in shown) t.path];
+                        if (!dj.automixOn) {
+                          Navigator.pop(ctx);
+                          _playSet(paths);
+                          return;
+                        }
+                        final msg = dj.automixPlaylist(paths);
                         if (msg == null && AutoFetch.instance.running) AutoFetch.instance.stop(); // playlist: no searching
                         if (msg != null) {
                           _toast(msg);
@@ -2655,6 +2671,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                 _showChooser = !playing;
               }),
           primary: true),
+      tile('Library & playlists', 'Your tracks and saved sets: play one, or send it to Drive', Ph.libraryMusic, _showLibrary),
       tile('Upload music to Google Drive', 'Back up everything downloaded on this phone (opens the share sheet: choose Drive)', Icons.cloud_upload_outlined,
           _uploadDownloads),
       tile('Prepare tracks for mixing', 'Scan every track once for tempo, breaks and drops and save it to a file the mixer reads', Icons.graphic_eq,

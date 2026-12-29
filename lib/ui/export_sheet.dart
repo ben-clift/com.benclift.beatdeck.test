@@ -13,17 +13,18 @@ import 'package:sidedeck/theme/sidedeck_theme.dart';
 
 /// Pick tracks (filter by genre, BPM or favourites, and listen to a 30 second
 /// snip from one minute in) and send them to Google Drive.
-Future<void> showExportSheet(BuildContext context, List<LibraryTrack> shown, {LibraryController? lib}) {
+Future<void> showExportSheet(BuildContext context, List<LibraryTrack> shown, {LibraryController? lib, String? playlistId}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _ExportSheet(shown: shown, lib: lib),
+    builder: (_) => _ExportSheet(shown: shown, lib: lib, playlistId: playlistId),
   ).whenComplete(() => const MethodChannel('beatdeck/preview').invokeMethod<void>('stop').catchError((_) {}));
 }
 
 class _ExportSheet extends StatefulWidget {
-  const _ExportSheet({required this.shown, this.lib});
+  const _ExportSheet({required this.shown, this.lib, this.playlistId});
+  final String? playlistId;
   final List<LibraryTrack> shown;
   final LibraryController? lib;
 
@@ -62,7 +63,12 @@ class _ExportSheetState extends State<_ExportSheet> {
     _bpmHi = bpms.isEmpty ? 200 : (bpms.reduce((a, b) => a > b ? a : b).ceilToDouble().clamp(_bpmLo + 1, 400)).toDouble();
     _bpm = RangeValues(_bpmLo, _bpmHi);
     SetPlaylist.saved().then((l) {
-      if (mounted) setState(() => _lists = [for (final p in l.reversed) if (p.paths.isNotEmpty) p]);
+      if (!mounted) return;
+      setState(() {
+        _lists = [for (final p in l.reversed) if (p.paths.isNotEmpty) p];
+        _list = _lists.where((p) => p.id == widget.playlistId).firstOrNull;
+        if (_list != null) _filtersChanged();
+      });
     });
     Ratings.instance.load().then((_) {
       if (mounted) setState(() {});
