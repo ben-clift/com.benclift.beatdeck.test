@@ -10,6 +10,10 @@ DjEngine dj_create(void);
 void dj_destroy(DjEngine engine);
 
 int dj_start(DjEngine engine);
+/** How many blocks of sound the device has asked for (stands still if output died). */
+int dj_callbacks(DjEngine engine);
+/** Reopens the sound output if it is not running, or [stalled] is set. 1 when it runs. */
+int dj_ensure_running(DjEngine engine, int stalled);
 void dj_stop(DjEngine engine);
 
 /** Output mode: 0 = internal stereo (phone), 1 = external 4ch USB (deck A 1-2, B 3-4).

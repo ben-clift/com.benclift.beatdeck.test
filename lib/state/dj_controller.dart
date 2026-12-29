@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:sidedeck/state/eq_presets.dart';
 import 'package:sidedeck/debug/debug_log.dart';
 import 'dart:async';
@@ -485,6 +486,42 @@ class DjController extends ChangeNotifier {
     if (_driftTick()) dirty = true;
     if (_automixTick()) dirty = true;
     if (dirty) notifyListeners();
+    _soundWatch();
+  }
+
+  // ---- Phone calls and a sound output that has died -------------------------
+  int _watchTicks = 0;
+  int _lastCallbacks = -1;
+  bool _heldForCall = false;
+
+  /// Once a second or so: pause the set for a phone call and carry on after
+  /// it; reopen the sound output if it stopped taking sound.
+  void _soundWatch() {
+    if (!Platform.isAndroid || ++_watchTicks < 30) return;
+    _watchTicks = 0;
+    final playing = [for (var i = 0; i < deckCount; i++) deck(i)].any((d) => d.loaded && d.playing);
+    if (playing && !externalMixer) {
+      final n = _engine.callbacks();
+      if (n == _lastCallbacks) {
+        DebugLog.add('audio', 'the sound output stopped: opening it again');
+        _engine.ensureRunning(stalled: true);
+      }
+      _lastCallbacks = n;
+    } else {
+      _lastCallbacks = -1;
+    }
+    if (!_heldForCall && !(automixOn && !automixPaused)) return;
+    const MethodChannel('sidedeck/audio').invokeMethod<bool>('inCall').then((call) {
+      if (call == true && !_heldForCall && automixOn && !automixPaused) {
+        automixPauseToggle();
+        _heldForCall = true;
+        DebugLog.add('audio', 'phone call: set paused');
+      } else if (call != true && _heldForCall) {
+        _heldForCall = false;
+        _engine.ensureRunning();
+        if (automixOn && automixPaused) automixPauseToggle();
+      }
+    }).catchError((_) {});
   }
 
   // ---- Decks 3 and 4 are hidden unless switched on in settings.
@@ -2395,6 +2432,7 @@ class DjController extends ChangeNotifier {
       if (_automixFading && _pausedAt != null) {
         _automixFadeStart = _automixFadeStart.add(DateTime.now().difference(_pausedAt!));
       }
+      _engine.ensureRunning();
       for (final i in _pausedDecks) {
         _engine.play(i, true);
         deck(i).playing = true;

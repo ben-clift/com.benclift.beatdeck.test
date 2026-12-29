@@ -101,6 +101,13 @@ class MainActivity : FlutterActivity() {
                         val channels = call.argument<Int>("channels") ?: 4
                         result.success(UsbPlayer.start(this, handle, deviceId, channels))
                     }
+                    // Ringing or talking, on the phone or in a calling app.
+                    "inCall" -> {
+                        val mode = (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).mode
+                        result.success(mode == android.media.AudioManager.MODE_RINGTONE ||
+                            mode == android.media.AudioManager.MODE_IN_CALL ||
+                            mode == android.media.AudioManager.MODE_IN_COMMUNICATION)
+                    }
                     "openUrl" -> {
                         val url = call.argument<String>("url") ?: ""
                         try {

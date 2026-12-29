@@ -566,6 +566,7 @@ struct Engine : public oboe::AudioStreamDataCallback,
   std::atomic<bool> alive{true};
   std::atomic<bool> reconnecting{false};
   std::atomic<bool> managingStream{false};
+  std::atomic<int> callbacks{0};
   std::vector<float> mixAL, mixAR, mixBL, mixBR;
   std::vector<float> scratchL, scratchR;
 
@@ -721,6 +722,13 @@ struct Engine : public oboe::AudioStreamDataCallback,
 
     const oboe::Result result = stream->requestStart();
     return result == oboe::Result::OK;
+  }
+
+  bool streamRunning() {
+    std::lock_guard<std::mutex> lock(streamMutex);
+    if (!stream) return false;
+    const auto state = stream->getState();
+    return state == oboe::StreamState::Started || state == oboe::StreamState::Starting;
   }
 
   void closeStream() {
@@ -1040,6 +1048,7 @@ struct Engine : public oboe::AudioStreamDataCallback,
     if (s == nullptr || audioData == nullptr || s->getFormat() != oboe::AudioFormat::Float) {
       return oboe::DataCallbackResult::Continue;
     }
+    callbacks.fetch_add(1, std::memory_order_relaxed);
     const int ch = std::max(1, s->getChannelCount());
     engineChannels.store(ch);
     renderInterleaved(static_cast<float*>(audioData), numFrames, ch);
@@ -1146,6 +1155,15 @@ void dj_destroy(DjEngine engine) {
 }
 
 int dj_start(DjEngine engine) { return asEngine(engine)->openStream() ? 1 : 0; }
+
+int dj_callbacks(DjEngine engine) { return asEngine(engine)->callbacks.load(); }
+
+int dj_ensure_running(DjEngine engine, int stalled) {
+  auto* e = asEngine(engine);
+  if (e->outputMode.load() == 1) return 1;  // the USB mixer has its own path
+  if (!stalled && e->streamRunning()) return 1;
+  return e->openStream() ? 1 : 0;
+}
 
 void dj_stop(DjEngine engine) { asEngine(engine)->closeStream(); }
 

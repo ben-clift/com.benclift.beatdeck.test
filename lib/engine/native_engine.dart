@@ -59,6 +59,19 @@ class NativeEngine {
   late final _start = _lib.lookupFunction<_StartC, int Function(Pointer<Void>)>(
     'dj_start',
   );
+  late final _callbacks = _lib.lookupFunction<_StartC, int Function(Pointer<Void>)>(
+    'dj_callbacks',
+  );
+  late final _ensure = _lib.lookupFunction<_SetModeC, int Function(Pointer<Void>, int)>(
+    'dj_ensure_running',
+  );
+
+  /// Blocks of sound the device has asked for.
+  int callbacks() => _callbacks(_handle);
+
+  /// Reopens the sound output if it has stopped (or [stalled]).
+  bool ensureRunning({bool stalled = false}) => _ensure(_handle, stalled ? 1 : 0) == 1;
+
   late final _stop = _lib.lookupFunction<_StopC, void Function(Pointer<Void>)>(
     'dj_stop',
   );
