@@ -520,7 +520,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     if (DateTime.now().difference(_lastLib).inSeconds < 25) return;
     _lastLib = DateTime.now();
     // Only genres you picked; any genre only when the track is nearly over.
-    final best = _bestByKey(dj, d) ?? (left <= 30 ? _bestByKey(dj, d, pickedOnly: false) : null);
+    final best = _bestByKey(dj, d);
     if (best == null) return;
     DebugLog.add('simple', 'nothing waiting: playing library track ${_nameOf(best).title} (best key match)');
     dj.automixAllow(best);
@@ -530,13 +530,10 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   /// The track whose key (and tempo) mixes best with what is playing: tracks
   /// already waiting in the queue and the whole library compete. Honours the
   /// genre, vocal, mood, year and tempo settings.
-  /// A track fits the genres you picked (a track with no genre tag fits).
+  /// A track is one of the genres you picked.
   bool _pickedGenreOk(DjController dj, String path) {
     final picked = AutoFetch.instance.genres;
-    if (picked.isEmpty) return true;
-    final tag = (dj.genreOf?.call(path) ?? '').trim();
-    if (tag.isEmpty) return true;
-    return picked.any((g) => genresSimilar(g, tag));
+    return picked.isEmpty || isPickedGenre(dj.genreOf?.call(path) ?? '', picked);
   }
 
   String? _bestByKey(DjController dj, DeckState d, {Set<String> exclude = const {}, bool pickedOnly = true}) {
@@ -581,7 +578,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     final path = d.path;
     if (path != null) Dislikes.instance.add(path);
     final ex = {if (path != null) path};
-    final best = _bestByKey(dj, d, exclude: ex) ?? _bestByKey(dj, d, exclude: ex, pickedOnly: false);
+    final best = _bestByKey(dj, d, exclude: ex);
     if (best == null) {
       _toast('Not for you. Looking for another...');
       final msg = dj.automixSkip(dj.automixPlayingDeck);
@@ -1230,7 +1227,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
             (t.bpm ?? 0) <= hi + 2 &&
             File(t.path).existsSync() &&
             !Dislikes.instance.hasTrack(t.artist, t.title) &&
-            words.any((w) => (widget.dj.genreOf?.call(t.path) ?? t.genre).toLowerCase().contains(w)))
+            isPickedGenre(widget.dj.genreOf?.call(t.path) ?? t.genre, words))
           (FlowTrack(t.path, bpm: t.bpm!, key: t.key == null || t.key! < 0 ? null : CamelotKey.fromIndex(t.key!), artist: t.artist), t.durationMs),
     ];
   }
@@ -1673,7 +1670,10 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       // played in the last 24 hours (the player skips those).
       List<String> paths() => [
             for (final t in widget.library.tracks)
-              if (File(t.path).existsSync() && !dj.playedRecently(t.path)) t.path,
+              if (File(t.path).existsSync() &&
+                  !dj.playedRecently(t.path) &&
+                  isPickedGenre(dj.genreOf?.call(t.path) ?? t.genre, genres))
+                t.path,
           ];
 
       final req = _hasRequest;
@@ -1735,8 +1735,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
               at: DateTime.now()),
           () => [
             for (final t in widget.library.tracks)
-              // With genres picked, a track of unknown genre is left out.
-              if (dj.automixFits(t.path) && (genres.isEmpty || (dj.genreOf?.call(t.path) ?? '').trim().isNotEmpty)) t.path,
+              // Only the picked genres: better no playlist than a wrong one.
+              if (isPickedGenre(dj.genreOf?.call(t.path) ?? t.genre, genres) && dj.automixFits(t.path)) t.path,
           ],
           () => dj.automixOn,
         ));
@@ -1965,6 +1965,29 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                             ),
                           ),
                   ),
+                  if (list != null)
+                    IconButton(
+                      tooltip: 'Delete this playlist (the tracks stay)',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () async {
+                        final gone = list!;
+                        final sure = await showDialog<bool>(
+                          context: ctx,
+                          builder: (dc) => AlertDialog(
+                            title: const Text('Delete this playlist?'),
+                            content: Text('${gone.name}\n\nThe tracks stay on your phone.'),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(dc, false), child: const Text('Keep')),
+                              FilledButton(onPressed: () => Navigator.pop(dc, true), child: const Text('Delete')),
+                            ],
+                          ),
+                        );
+                        if (sure != true) return;
+                        await SetPlaylist.delete(gone.id);
+                        lists.removeWhere((p) => p.id == gone.id);
+                        if (ctx.mounted) setS(() => list = null);
+                      },
+                    ),
                   if (list != null && shown.isNotEmpty)
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), visualDensity: VisualDensity.compact),
@@ -2247,7 +2270,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         !SetPlaylist.removed.contains(t.path) &&
         !Dislikes.instance.hasTrack(t.artist, t.title) &&
         File(t.path).existsSync() &&
-        (genre.isEmpty || genresSimilar(gOf(t), genre) && gOf(t).isNotEmpty) &&
+        (genre.isEmpty || isPickedGenre(gOf(t), [genre])) &&
         (bpm <= 0 || ((t.bpm ?? 0) - bpm).abs() <= 5);
     final near = [for (final t in widget.library.tracks) if (like(t)) t]
       ..sort((a, b) {

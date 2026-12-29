@@ -80,3 +80,35 @@ bool vocalClash(String name, int mode) {
   if (mode == 1) return _instWords.hasMatch(name);
   return false;
 }
+
+String _plainGenre(String g) => g
+    .toLowerCase()
+    .replaceAll('&', ' and ')
+    .replaceAll(RegExp(r'[-_]+'), ' ')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+const _sameGenre = {
+  'rap': 'hip hop',
+  'hiphop': 'hip hop',
+  'dnb': 'drum and bass',
+  'd and b': 'drum and bass',
+  'rnb': 'r and b',
+  'break beat': 'breakbeat',
+  'breaks': 'breakbeat',
+};
+
+/// Stricter than [genresSimilar], for what you picked on the front page: the
+/// [tag] has to name one of those genres (or a kind of one: "deep house" is
+/// house, "hip house" is not hip hop). No tag, no match.
+bool isPickedGenre(String tag, List<String> picked) {
+  final want = [for (final p in picked) _plainGenre(p)];
+  for (final raw in tag.split(RegExp(r'[/,;|]'))) {
+    var part = _plainGenre(raw);
+    part = _sameGenre[part] ?? part;
+    for (final w in want) {
+      if (part == w || part.endsWith(' $w')) return true;
+    }
+  }
+  return false;
+}

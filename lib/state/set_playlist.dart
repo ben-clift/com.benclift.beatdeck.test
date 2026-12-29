@@ -105,6 +105,14 @@ class SetPlaylist {
     if (into != null && !paths.contains(into)) paths.insert(at, into);
   }
 
+  static Future<void> delete(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    final store = PlaylistStore.decode(prefs.getString(_prefsKey));
+    if (!store.delete(id)) return;
+    await prefs.setString(_prefsKey, store.encode());
+    await PlaylistController.reloadAll();
+  }
+
   /// The saved playlists, newest last.
   static Future<List<Playlist>> saved() async {
     try {

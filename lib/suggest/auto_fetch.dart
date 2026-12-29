@@ -1140,10 +1140,10 @@ class AutoFetch extends ChangeNotifier {
               if (_styleRun || _styleKeys.contains('${f.s.artist}|${f.s.title}'.toLowerCase())) markStyle(f.dl.savedPath!);
             }
             const generic = {'Hardwax', 'RA', 'You like', 'Bandcamp', 'Discogs'};
-            if (f.s.reason.isNotEmpty &&
-                !generic.contains(f.s.reason) &&
-                !f.s.reason.contains('underground')) {
-              _genreHint[f.dl.savedPath!] = f.s.reason;
+            // "hip hop underground" was a search for hip hop.
+            final searched = f.s.reason.replaceFirst(RegExp(r' underground$'), '');
+            if (searched.isNotEmpty && !generic.contains(searched)) {
+              _genreHint[f.dl.savedPath!] = searched;
             }
             // Look at the file before it goes anywhere near a deck.
             final bad = await AudioCheck.problem(f.dl.savedPath!);

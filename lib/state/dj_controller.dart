@@ -852,6 +852,14 @@ class DjController extends ChangeNotifier {
   int Function()? moodMode;
 
   bool _kindOk(String path) {
+    // Only the genres you picked, unless you chose or asked for this track.
+    final pg = pickedGenres?.call() ?? const <String>[];
+    if (pg.isNotEmpty &&
+        !_userOk.contains(path) &&
+        !AutoFetch.instance.isRequested(path) &&
+        !isPickedGenre(genreOf?.call(path) ?? '', pg)) {
+      return false;
+    }
     final vm = vocalMode?.call() ?? 0;
     if (vm != 0 &&
         !_userOk.contains(path) &&
@@ -893,11 +901,6 @@ class DjController extends ChangeNotifier {
     if (MacSync.instance.down && MacSync.instance.isStub(path)) return false; // the Mac is not answering
     if (!_kindOk(path)) return false;
     if (_desperate) return true; // last resort: tempo window and genres are dropped
-    final pg = pickedGenres?.call() ?? const <String>[];
-    if (pg.isNotEmpty && !_userOk.contains(path) && !(requestedPath?.call(path) ?? false)) {
-      final tag = (genreOf?.call(path) ?? '').trim();
-      if (tag.isNotEmpty && !pg.any((g) => genresSimilar(g, tag))) return false;
-    }
     final dr = decadeRange;
     if (dr != null) {
       final y = yearOf?.call(path) ?? 0;
