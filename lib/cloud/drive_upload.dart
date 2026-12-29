@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sidedeck/cloud/song_key.dart';
 
 /// Uploads tracks to the signed-in person's own Google Drive, into
 /// <root>/<genre> folders. A folder called [root] is used or made.
@@ -16,9 +16,7 @@ class DriveUploader {
   final String root;
 
   static final GoogleSignIn _gs = GoogleSignIn(scopes: const ['https://www.googleapis.com/auth/drive.file']);
-  static const _doneKey = 'drive_uploaded_v1';
   final Map<String, String> _folders = {};
-  Set<String> _done = {};
   bool cancelled = false;
 
   String? get account => _gs.currentUser?.email;
@@ -83,15 +81,15 @@ class DriveUploader {
     if (res.statusCode != 200 && res.statusCode != 201) throw 'Upload failed (${res.statusCode}).';
   }
 
-  /// Uploads [paths] straight into the folder [root], leaving out any whose
-  /// file name is already in it.
+  /// Uploads [paths] straight into the folder [root], leaving out any song
+  /// this app has already put anywhere in your Drive.
   Future<({int uploaded, int skipped, int failed, String? lastError})> runFlat(
     List<String> paths,
     void Function(int done, int total, String name) onProgress,
   ) async {
     await _user();
     final rootId = await _folder(root, null);
-    final there = await _fileNames(rootId);
+    final there = await _songsInDrive();
     var up = 0, skip = 0, fail = 0, n = 0;
     String? err;
     for (final path in paths) {
@@ -100,13 +98,13 @@ class DriveUploader {
       final name = f.uri.pathSegments.last;
       onProgress(n, paths.length, name);
       n++;
-      if (there.contains(name)) {
+      if (there.contains(songKey(name))) {
         skip++;
         continue;
       }
       try {
         await _upload(f, rootId);
-        there.add(name);
+        there.add(songKey(name));
         up++;
       } catch (e) {
         fail++;
@@ -116,28 +114,29 @@ class DriveUploader {
     return (uploaded: up, skipped: skip, failed: fail, lastError: err);
   }
 
-  /// Names of everything in a folder. Throws rather than guess, so a failed
-  /// look never leads to a second copy of every file.
-  Future<Set<String>> _fileNames(String folderId) async {
-    final names = <String>{};
+  /// Every song among the files this app can see (the ones it uploaded).
+  /// Throws rather than guess, so a failed look never leads to a second copy
+  /// of everything.
+  Future<Set<String>> _songsInDrive() async {
+    final songs = <String>{};
     String? page;
     do {
       final res = await _send((h) => http.get(
           Uri.https('www.googleapis.com', '/drive/v3/files', {
-            'q': "'$folderId' in parents and trashed=false",
+            'q': "mimeType!='application/vnd.google-apps.folder' and trashed=false",
             'fields': 'nextPageToken,files(name)',
             'pageSize': '1000',
-            if (page != null) 'pageToken': page!,
+            if (page != null) 'pageToken': page,
           }),
           headers: h));
-      if (res.statusCode != 200) throw 'Could not look inside the Drive folder (${res.statusCode}).';
+      if (res.statusCode != 200) throw 'Could not check what is already in Drive (${res.statusCode}).';
       final body = jsonDecode(res.body) as Map;
       for (final file in (body['files'] as List)) {
-        names.add(file['name'] as String);
+        songs.add(songKey(file['name'] as String));
       }
       page = body['nextPageToken'] as String?;
     } while (page != null);
-    return names;
+    return songs;
   }
 
   /// Uploads [items] (path, genre) one by one. [onProgress] gets (done, total, name).
@@ -147,8 +146,7 @@ class DriveUploader {
     void Function(int done, int total, String name) onProgress,
   ) async {
     await _user();
-    final prefs = await SharedPreferences.getInstance();
-    _done = (prefs.getStringList(_doneKey) ?? const []).toSet();
+    final there = await _songsInDrive();
     final rootId = await _folder(root, null);
     var up = 0, skip = 0, fail = 0, n = 0;
     String? err;
@@ -158,8 +156,7 @@ class DriveUploader {
       final name = f.uri.pathSegments.last;
       onProgress(n, items.length, name);
       n++;
-      final sig = '${it.path}|${it.genre}';
-      if (_done.contains(sig)) {
+      if (there.contains(songKey(name))) {
         skip++;
         continue;
       }
@@ -167,15 +164,13 @@ class DriveUploader {
         final g = it.genre.replaceAll(RegExp(r'[\\/]'), '-').trim();
         final folder = await _folder(g.isEmpty ? 'Unsorted' : g, rootId);
         await _upload(f, folder);
-        _done.add(sig);
+        there.add(songKey(name));
         up++;
-        if (up % 5 == 0) await prefs.setStringList(_doneKey, _done.toList());
       } catch (e) {
         fail++;
         err = '$e';
       }
     }
-    await prefs.setStringList(_doneKey, _done.toList());
     onProgress(n, items.length, '');
     return (uploaded: up, skipped: skip, failed: fail, lastError: err);
   }
