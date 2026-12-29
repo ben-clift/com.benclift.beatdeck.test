@@ -238,6 +238,35 @@ class DjController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---- The effects rack: acts on both decks, so it carries through a mix ---
+  double fxLabFilter = 0;
+
+  bool fxLabOn(int fx) => deckFxOn[0].contains(fx);
+
+  void fxLabSet(int fx, bool on) {
+    for (var i = 0; i < 2; i++) {
+      on ? deckFxOn[i].add(fx) : deckFxOn[i].remove(fx);
+      _applyDeckFx(i);
+    }
+    notifyListeners();
+  }
+
+  void fxLabSetFilter(double v) {
+    fxLabFilter = v;
+    for (var i = 0; i < 2; i++) {
+      setFilter(i, v);
+    }
+  }
+
+  void fxLabClear() {
+    for (var i = 0; i < 2; i++) {
+      deckFxOn[i].clear();
+      _applyDeckFx(i);
+    }
+    if (fxLabFilter != 0) fxLabSetFilter(0);
+    notifyListeners();
+  }
+
   void assignPadFx(int deckIndex, int pad, int effect) {
     deckFxOn[deckIndex].remove(padFx[deckIndex][pad]);
     padFx[deckIndex][pad] = effect.clamp(0, fxNames.length - 1);

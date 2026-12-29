@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sidedeck/theme/ph.dart';
 import 'package:sidedeck/state/dj_controller.dart';
 import 'package:sidedeck/state/eq_presets.dart';
+import 'package:sidedeck/ui/fx_lab_view.dart';
 
 /// 1980s style graphic equaliser: LED spectrum analyser on the left, ten
 /// sliders on the right. The sliders shape the whole mix (master output).
@@ -18,6 +19,7 @@ class EqualiserView extends StatefulWidget {
 }
 
 class _EqualiserViewState extends State<EqualiserView> {
+  bool _fx = false; // full screen: showing the effects rack
   static const _specLabels = [
     '40', '63', '100', '160', '250', '400', '630',
     '1k', '1.6k', '2.5k', '4k', '6.3k', '10k', '16k',
@@ -38,6 +40,8 @@ class _EqualiserViewState extends State<EqualiserView> {
 
   @override
   void dispose() {
+    // Nothing is left switched on with no way to see it.
+    if (widget.full) widget.dj.fxLabClear();
     widget.dj.setSpectrumOn(false);
     super.dispose();
   }
@@ -112,15 +116,23 @@ class _EqualiserViewState extends State<EqualiserView> {
             height: 48,
             child: Row(children: [
               IconButton(tooltip: 'Back', icon: const Icon(Icons.arrow_back, color: _silver), onPressed: () => Navigator.maybePop(context)),
-              const Text('EQUALISER', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: 4, color: amber)),
+              for (final tab in const [(false, 'EQUALISER'), (true, 'EFFECTS')])
+                GestureDetector(
+                  onTap: () => setState(() => _fx = tab.$1),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 2, color: _fx == tab.$1 ? amber : Colors.transparent))),
+                    child: Text(tab.$2, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 3, color: _fx == tab.$1 ? amber : _dim)),
+                  ),
+                ),
               const SizedBox(width: 14),
-              Expanded(child: _presetRow()),
-              IconButton(
+              Expanded(child: _fx ? EqualiserStrip(dj: dj, height: 34) : _presetRow()),
+              if (!_fx) IconButton(
                 tooltip: 'Small spectrum above the decks: ${dj.stripOn ? 'on' : 'off'}',
                 icon: Icon(Icons.equalizer, color: dj.stripOn ? teal : _dim),
                 onPressed: () => dj.setStripOn(!dj.stripOn),
               ),
-              TextButton(
+              if (!_fx) TextButton(
                 onPressed: dj.resetMasterEq,
                 child: const Text('FLAT', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 2, color: amber)),
               ),
@@ -133,7 +145,7 @@ class _EqualiserViewState extends State<EqualiserView> {
               builder: (_, c) {
                 const h = 400.0;
                 final w = (h * c.maxWidth / c.maxHeight).clamp(760.0, 1600.0).toDouble();
-                return FittedBox(fit: BoxFit.contain, child: SizedBox(width: w, height: h, child: _rack(header: false)));
+                return FittedBox(fit: BoxFit.contain, child: SizedBox(width: w, height: h, child: _fx ? FxLabView(dj: dj) : _rack(header: false)));
               },
             ),
           ),
