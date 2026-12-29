@@ -1626,7 +1626,11 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   /// A map of similar artists; the one chosen there is searched like a DJ.
   Future<void> _artistMap() async {
     AppMode.hold(); // stays upright while typing
-    final chosen = await Navigator.of(context).push(MaterialPageRoute<String>(builder: (_) => ArtistMapPage(start: _djName.text.trim())));
+    final chosen = await Navigator.of(context).push(MaterialPageRoute<String>(builder: (_) => ArtistMapPage(
+              start: _djName.text.trim(),
+              genres: [for (final i in _vibeOrder) (_vibes[i].label, _vibes[i].genres)],
+              genre: _picked.isEmpty ? '' : _vibes[_picked.first].label,
+            )));
     AppMode.release();
     if (chosen == null || !mounted) return;
     _djName.text = chosen;
