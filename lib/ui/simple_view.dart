@@ -35,6 +35,8 @@ import 'package:sidedeck/state/dislikes.dart';
 import 'package:sidedeck/state/ratings.dart';
 import 'package:sidedeck/suggest/harmony.dart';
 import 'package:sidedeck/state/screen_brightness.dart';
+import 'package:sidedeck/state/playlist_store.dart';
+import 'package:sidedeck/state/set_playlist.dart';
 import 'package:sidedeck/state/starred.dart';
 import 'package:sidedeck/suggest/auto_fetch.dart';
 import 'package:sidedeck/suggest/genres.dart';
@@ -1512,6 +1514,21 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       } else if (mounted) {
         setState(() => _showChooser = false);
       }
+      if (dj.automixOn) {
+        unawaited(SetPlaylist.start(
+          SetPlaylist.nameFor([for (final v in vibes) v.label],
+              bpmLo: _bpmAny ? null : _bpm.start.round(),
+              bpmHi: _bpmAny ? null : _bpm.end.round(),
+              decade: _decade,
+              at: DateTime.now()),
+          () => [
+            for (final t in widget.library.tracks)
+              // With genres picked, a track of unknown genre is left out.
+              if (dj.automixFits(t.path) && (genres.isEmpty || (dj.genreOf?.call(t.path) ?? '').trim().isNotEmpty)) t.path,
+          ],
+          () => dj.automixOn,
+        ));
+      }
       if (dj.automixOn && req && hadMusic) {
         dj.armPlayNext();
         af.enqueueTracks([Suggestion(reqArtist, reqTrack, 0, 'your request')], widget.library);
@@ -1638,6 +1655,9 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     bool macOnly = false;
     int sortMode = 0; // 0 A to Z, 1 BPM low to high, 2 BPM high to low
     RangeValues? bpm;
+    Playlist? list;
+    var lists = <Playlist>[];
+    final listsRead = SetPlaylist.saved().then((l) => lists = [for (final p in l.reversed) if (p.paths.isNotEmpty) p]);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1661,6 +1681,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
             final hi = bpms.isEmpty ? 200.0 : math.max(bpms.reduce(math.max).ceilToDouble(), lo + 1);
             final range = bpm == null ? null : RangeValues(bpm!.start.clamp(lo, hi), bpm!.end.clamp(lo, hi));
             bool passes(LibraryTrack t) =>
+                (list == null || list!.paths.contains(t.path)) &&
                 (!msOnly || AutoFetch.instance.isStyle(t.path)) &&
                 (!macOnly || MacSync.instance.isMac(t.path)) &&
                 (q.isEmpty || '${t.artist} ${t.title}'.toLowerCase().contains(q.toLowerCase())) &&
@@ -1710,6 +1731,24 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                     ]),
                   ),
                     ]),
+                  ),
+                  FutureBuilder<void>(
+                    future: listsRead,
+                    builder: (_, __) => lists.isEmpty
+                        ? const SizedBox.shrink()
+                        : SizedBox(
+                            width: double.infinity,
+                            child: DropdownButton<String>(
+                              isExpanded: true,
+                              value: list?.id ?? '',
+                              items: [
+                                const DropdownMenuItem(value: '', child: Text('All tracks')),
+                                for (final p in lists)
+                                  DropdownMenuItem(value: p.id, child: Text('${p.name} (${p.paths.length})', overflow: TextOverflow.ellipsis)),
+                              ],
+                              onChanged: (v) => setS(() => list = lists.where((p) => p.id == v).firstOrNull),
+                            ),
+                          ),
                   ),
                   FilterChip(
                     avatar: const Icon(Icons.cloud_outlined, size: 16),

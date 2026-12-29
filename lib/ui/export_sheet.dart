@@ -4,6 +4,8 @@ import 'package:sidedeck/theme/ph.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:sidedeck/state/playlist_store.dart';
+import 'package:sidedeck/state/set_playlist.dart';
 import 'package:sidedeck/cloud/drive_upload.dart';
 import 'package:sidedeck/state/library_controller.dart';
 import 'package:sidedeck/state/ratings.dart';
@@ -43,6 +45,14 @@ class _ExportSheetState extends State<_ExportSheet> {
   late RangeValues _bpm;
   String? _playing;
   static const _driveFolderName = 'BeatDeck';
+  List<Playlist> _lists = [];
+  Playlist? _list; // null = what the screen was opened with
+
+  List<LibraryTrack> get _pool {
+    final l = _list;
+    if (l == null) return widget.shown;
+    return [for (final t in widget.lib?.tracks ?? widget.shown) if (l.paths.contains(t.path)) t];
+  }
 
   @override
   void initState() {
@@ -51,6 +61,9 @@ class _ExportSheetState extends State<_ExportSheet> {
     _bpmLo = bpms.isEmpty ? 60 : bpms.reduce((a, b) => a < b ? a : b).floorToDouble();
     _bpmHi = bpms.isEmpty ? 200 : (bpms.reduce((a, b) => a > b ? a : b).ceilToDouble().clamp(_bpmLo + 1, 400)).toDouble();
     _bpm = RangeValues(_bpmLo, _bpmHi);
+    SetPlaylist.saved().then((l) {
+      if (mounted) setState(() => _lists = [for (final p in l.reversed) if (p.paths.isNotEmpty) p]);
+    });
     Ratings.instance.load().then((_) {
       if (mounted) setState(() {});
     });
@@ -84,7 +97,7 @@ class _ExportSheetState extends State<_ExportSheet> {
   /// Genre name -> how many of these tracks have it (biggest first).
   List<MapEntry<String, int>> get _genreCounts {
     final m = <String, int>{};
-    for (final t in widget.shown) {
+    for (final t in _pool) {
       m[_genreOf(t)] = (m[_genreOf(t)] ?? 0) + 1;
     }
     final l = m.entries.toList()
@@ -140,7 +153,7 @@ class _ExportSheetState extends State<_ExportSheet> {
   List<LibraryTrack> get _visible {
     final bpmFiltered = _bpm.start > _bpmLo || _bpm.end < _bpmHi;
     return [
-      for (final t in widget.shown)
+      for (final t in _pool)
         if ((_genreSel.isEmpty || _genreSel.contains(_genreOf(t))) &&
             (!_favOnly || Ratings.instance.starsOf(t.path) > 0) &&
             (!bpmFiltered || (t.hasAnalysis && t.bpm! >= _bpm.start && t.bpm! <= _bpm.end)))
@@ -182,7 +195,7 @@ class _ExportSheetState extends State<_ExportSheet> {
     final items = [
       for (final t in _visible)
         if (_sel.contains(t.path) && File(t.path).existsSync())
-          (path: t.path, genre: _genreOf(t) == _noTag ? 'Unsorted' : _genreOf(t)),
+          (path: t.path, genre: _list?.name ?? (_genreOf(t) == _noTag ? 'Unsorted' : _genreOf(t))),
     ];
     if (items.isEmpty) return;
     final up = DriveUploader(_driveFolderName);
@@ -267,6 +280,24 @@ class _ExportSheetState extends State<_ExportSheet> {
               ],
             ),
           ),
+          if (_lists.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: DropdownButton<String>(
+                isExpanded: true,
+                value: _list?.id ?? '',
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('All downloads')),
+                  for (final p in _lists)
+                    DropdownMenuItem(value: p.id, child: Text('${p.name} (${p.paths.length})', overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => setState(() {
+                  _list = _lists.where((p) => p.id == v).firstOrNull;
+                  _genreSel.clear();
+                  _filtersChanged();
+                }),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(

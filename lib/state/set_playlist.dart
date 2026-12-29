@@ -1,0 +1,77 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sidedeck/state/playlist_controller.dart';
+import 'package:sidedeck/state/playlist_store.dart';
+
+/// The playlist made when you press Start: every track on the phone that fits
+/// the chosen settings, plus the ones that arrive while the set runs.
+class SetPlaylist {
+  SetPlaylist._();
+
+  static const _prefsKey = 'local_playlists';
+  static Timer? _timer;
+  static String? _id;
+
+  /// For example "House +2 · 113-135 BPM · 29 Dec 02:14".
+  static String nameFor(List<String> genres, {int? bpmLo, int? bpmHi, int decade = 0, required DateTime at}) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    String two(int n) => n.toString().padLeft(2, '0');
+    return [
+      if (genres.isEmpty) 'Set' else if (genres.length <= 2) genres.join(' + ') else '${genres.first} +${genres.length - 1}',
+      if (bpmLo != null && bpmHi != null) '$bpmLo-$bpmHi BPM',
+      if (decade != 0) '${decade}s',
+      '${at.day} ${months[at.month - 1]} ${two(at.hour)}:${two(at.minute)}',
+    ].join(' · ');
+  }
+
+  /// Makes a new playlist called [name] and keeps adding what [matching]
+  /// returns for as long as [running] says the set is on.
+  static Future<void> start(String name, List<String> Function() matching, bool Function() running) async {
+    _timer?.cancel();
+    _id = null;
+    await _add(name, matching());
+    _timer = Timer.periodic(const Duration(seconds: 30), (t) async {
+      if (!running()) {
+        t.cancel();
+        return;
+      }
+      await _add(name, matching());
+    });
+  }
+
+  /// The playlist is only made once there is something to put in it, and is
+  /// not made again if you delete it.
+  static Future<void> _add(String name, List<String> paths) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final store = PlaylistStore.decode(prefs.getString(_prefsKey));
+      if (_id == null && paths.isEmpty) return;
+      final id = _id ??= store.create(name).id;
+      if (store.byId(id) == null) {
+        _timer?.cancel();
+        return;
+      }
+      var changed = false;
+      for (final p in paths) {
+        if (File(p).existsSync() && store.add(id, p)) changed = true;
+      }
+      if (!changed) return;
+      await prefs.setString(_prefsKey, store.encode());
+      await PlaylistController.reloadAll();
+    } catch (_) {
+      // Best effort: the set plays on without its playlist.
+    }
+  }
+
+  /// The saved playlists, newest last.
+  static Future<List<Playlist>> saved() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return PlaylistStore.decode(prefs.getString(_prefsKey)).playlists;
+    } catch (_) {
+      return const [];
+    }
+  }
+}
