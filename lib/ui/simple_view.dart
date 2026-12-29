@@ -1918,6 +1918,48 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
 
   /// Copies every favourite (starred tracks and Legends) that is on the phone
   /// to the BeatDeck_Favs folder in Google Drive, unless it is there already.
+  /// How much room downloads may take. Lowering what is kept free restarts a
+  /// queue that stopped because the phone is nearly full.
+  Future<void> _phoneSpace() async {
+    await StorageGuard.load();
+    final dir = SlskSetup.dirFor(widget.library);
+    await StorageGuard.usedBytes(dir);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setD) {
+        Widget slider(String title, double value, double max, void Function(double) set) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 12),
+                Text('$title: ${value.round()} GB'),
+                Slider(
+                  value: value.clamp(1, max),
+                  min: 1,
+                  max: max,
+                  divisions: max.round() - 1,
+                  label: '${value.round()} GB',
+                  onChanged: (v) => setD(() => set(v.roundToDouble())),
+                  onChangeEnd: (_) => StorageGuard.save(),
+                ),
+              ],
+            );
+        return AlertDialog(
+          title: const Text('Phone space'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(StorageGuard.usageLine(dir)),
+              slider('Always keep free', StorageGuard.reserveGb, 5, (v) => StorageGuard.reserveGb = v),
+              slider('Downloads may use up to', StorageGuard.maxGb, 50, (v) => StorageGuard.maxGb = v),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done'))],
+        );
+      }),
+    );
+    await StorageGuard.save();
+  }
+
   Future<void> _favsToDrive() async {
     await Starred.instance.load();
     await Legends.instance.load();
@@ -2930,6 +2972,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                         if (v == 'look') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AppearancePage()));
                         if (v == 'pro') AppMode.set(false);
                         if (v == 'favs') _favsToDrive();
+                        if (v == 'space') _phoneSpace();
                         if (v == 'admin') showAdminDialog(context);
                       },
                       itemBuilder: (_) => [
@@ -2945,6 +2988,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                         const PopupMenuItem(value: 'projector', child: Text('Projector: visuals on a wall or TV')),
                         const PopupMenuItem(value: 'explore', child: Text('Explore: find new artists, labels and tracks')),
                         const PopupMenuItem(value: 'favs', child: Text('Send favourites to Google Drive')),
+                        const PopupMenuItem(value: 'space', child: Text('Phone space for downloads')),
                         const PopupMenuItem(value: 'mac', child: Text('Connect my Mac (shared folders)')),
                         const PopupMenuItem(value: 'send', child: Text('Send logs to Ben automatically')),
                         const PopupMenuItem(value: 'log', child: Text('Report a problem (copy log)')),
