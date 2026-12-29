@@ -14,10 +14,18 @@ class LabelPicks {
   static const _ua = {'User-Agent': 'BeatDeck/1.0 (personal DJ app)'};
   static const _key = 'label_picks_v1';
 
+  /// Tries again twice: MusicBrainz drops requests when it is busy.
   Future<dynamic> _get(Uri url) async {
-    final r = await http.get(url, headers: _ua).timeout(const Duration(seconds: 20));
-    if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
-    return jsonDecode(utf8.decode(r.bodyBytes));
+    for (var tries = 1;; tries++) {
+      try {
+        final r = await http.get(url, headers: _ua).timeout(const Duration(seconds: 20));
+        if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
+        return jsonDecode(utf8.decode(r.bodyBytes));
+      } catch (_) {
+        if (tries >= 3) rethrow;
+        await Future<void>.delayed(Duration(seconds: 2 * tries));
+      }
+    }
   }
 
   /// The label's artists, the ones with the most tracks first.
