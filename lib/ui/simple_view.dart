@@ -306,6 +306,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   bool _optionsOpen = false;
   bool _reqOpen = false;
   bool _djOpen = false;
+  final _djYear = ValueNotifier<int>(0); // 0 = any year
   bool _makeOpen = false;
   final _setAsk = TextEditingController();
   final _djName = TextEditingController();
@@ -730,6 +731,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     _artist.dispose();
     _track.dispose();
     _djName.dispose();
+    _djYear.dispose();
     _setAsk.dispose();
     _reqGenre.dispose();
     _reqBpm.dispose();
@@ -1345,6 +1347,20 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         decoration: const InputDecoration(labelText: 'DJ name', border: OutlineInputBorder(), isDense: true),
       ),
       const SizedBox(height: 8),
+      // A listener, so it also redraws inside the Request sheet.
+      ValueListenableBuilder<int>(
+        valueListenable: _djYear,
+        builder: (_, year, __) => DropdownButtonFormField<int>(
+          value: year,
+          decoration: const InputDecoration(labelText: 'Year they played it', border: OutlineInputBorder(), isDense: true),
+          items: [
+            const DropdownMenuItem(value: 0, child: Text('Any year')),
+            for (var y = DateTime.now().year; y >= 1988; y--) DropdownMenuItem(value: y, child: Text('$y')),
+          ],
+          onChanged: (v) => _djYear.value = v ?? 0,
+        ),
+      ),
+      const SizedBox(height: 8),
       FilledButton.icon(onPressed: _playLikeDj, icon: const Icon(Ph.search, size: 18), label: const Text('Get their kind of tracks')),
     ]);
   }
@@ -1357,12 +1373,14 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
-    _toast('Finding what $name plays…');
+    final year = _djYear.value;
+    final when = year == 0 ? '' : ' in $year';
+    _toast('Finding what $name played$when…');
     try {
-      final found = await DjPicks().tracks(name);
+      final found = await DjPicks().tracks(name, year: year);
       if (!mounted) return;
       if (found.isEmpty) {
-        _toast('Nothing found for $name. Check the spelling.');
+        _toast('Nothing found for $name$when. Check the spelling or try another year.');
         return;
       }
       await _ensureAccount();
