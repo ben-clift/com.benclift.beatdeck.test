@@ -49,8 +49,12 @@ class ThemeSettings extends ChangeNotifier {
   Color text = presets[0].text;
   Color muted = presets[0].muted;
   int shape = 0; // see shapeNames
-  int depth = 0; // see depthNames
-  int background = 0; // see backgroundNames
+  int depth = defaultDepth; // see depthNames
+  int background = defaultBackground; // see backgroundNames
+
+  /// What a new user starts with: Ember colours, square boxes with deep 3D
+  /// and the grid floor.
+  static const defaultDepth = 3, defaultBackground = 3;
   String preset = 'Ember';
 
   Color get line => Color.lerp(panel, text, 0.14)!;
@@ -78,8 +82,8 @@ class ThemeSettings extends ChangeNotifier {
       text = c('th_text', text);
       muted = c('th_muted', muted);
       shape = (p.getInt('th_shape') ?? 0).clamp(0, 4);
-      depth = (p.getInt('th_depth') ?? 0).clamp(0, 3);
-      background = (p.getInt('th_bgstyle') ?? 0).clamp(0, 4);
+      depth = (p.getInt('th_depth') ?? defaultDepth).clamp(0, 3);
+      background = (p.getInt('th_bgstyle') ?? defaultBackground).clamp(0, 4);
       preset = p.getString('th_preset') ?? 'Ember';
       // A light background that has just been darkened would leave dark text unreadable.
       if ((text.computeLuminance() - bg.computeLuminance()).abs() < 0.3) {
@@ -149,8 +153,8 @@ class ThemeSettings extends ChangeNotifier {
   void reset() {
     applyPreset(presets[0]);
     shape = 0;
-    depth = 0;
-    background = 0;
+    depth = defaultDepth;
+    background = defaultBackground;
     notifyListeners();
     _save();
   }

@@ -1,3 +1,4 @@
+import 'package:sidedeck/state/eq_presets.dart';
 import 'package:sidedeck/debug/debug_log.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -78,6 +79,7 @@ class DjController extends ChangeNotifier {
     }
     restoreSamples();
     loadDeckSetting();
+    _loadMasterEq();
     if (Platform.isAndroid) {
       _usbSub = UsbOutput.events().listen(_onUsbEvent);
     }
@@ -283,6 +285,7 @@ class DjController extends ChangeNotifier {
     if (band < 0 || band >= eqBandCount) return;
     eqBands[band] = db.clamp(-12.0, 12.0).toDouble();
     _engine.setMasterEq(band, eqBands[band]);
+    _saveMasterEq();
     notifyListeners();
   }
 
@@ -291,7 +294,26 @@ class DjController extends ChangeNotifier {
       eqBands[b] = db[b].clamp(-12.0, 12.0).toDouble();
       _engine.setMasterEq(b, eqBands[b]);
     }
+    _saveMasterEq();
     notifyListeners();
+  }
+
+  static const _masterEqKey = 'eq_master_v1';
+
+  /// The sound you left the equaliser on; "Warm" until you change it.
+  Future<void> _loadMasterEq() async {
+    var bands = eqPresets.firstWhere((p) => p.name == 'Warm').bands;
+    try {
+      final saved = (await SharedPreferences.getInstance()).getStringList(_masterEqKey);
+      if (saved != null) bands = [for (final v in saved) double.parse(v)];
+    } catch (_) {}
+    setMasterEqAll(bands);
+  }
+
+  void _saveMasterEq() {
+    SharedPreferences.getInstance()
+        .then((p) => p.setStringList(_masterEqKey, [for (final v in eqBands) '$v']))
+        .catchError((_) => false);
   }
 
   /// Presets you saved yourself (name -> 10 dB values).
@@ -331,6 +353,7 @@ class DjController extends ChangeNotifier {
       eqBands[b] = 0;
       _engine.setMasterEq(b, 0);
     }
+    _saveMasterEq();
     notifyListeners();
   }
 
