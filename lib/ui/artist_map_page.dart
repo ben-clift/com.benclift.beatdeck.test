@@ -26,6 +26,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
   final _trail = <String>[];
   String _centre = '';
   List<String> _near = const [];
+  bool _fromLists = false; // the map is from playlists, not Deezer's own list
   String _note = '';
   int _ask = 0;
   List<String> _others = const []; // close names, when not found
@@ -98,6 +99,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
         if (!back && _centre.isNotEmpty) _trail.add(_centre);
         _centre = found;
         _near = got.$2;
+        _fromLists = got.$3;
         _name.text = found;
         _note = '';
         _picking = false;
@@ -151,6 +153,12 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
                 onSelectionChanged: (v) => _tab(v.first),
               ),
             ),
+          if (_centre.isNotEmpty && !_picking && !_theirs && _fromLists)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: Text('Deezer lists nobody similar to $_centre, so this map is from playlists with their name.',
+                  textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 13)),
+            ),
           if (_note.isNotEmpty && _others.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -198,6 +206,11 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: Text('$_centre on Deezer: 30-second previews', style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text('Deezer sometimes puts different artists with the same name together.',
+                style: TextStyle(color: t.muted, fontSize: 13)),
           ),
           for (final s in songs)
             ListTile(

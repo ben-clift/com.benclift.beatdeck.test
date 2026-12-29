@@ -93,25 +93,28 @@ class ArtistMap {
   }
 
   /// The artist as spelled by the source, and up to 24 like them, closest
-  /// first. A null name means not found, with close names in the list.
-  /// Asked at most once a week.
-  static Future<(String?, List<String>)> near(String name) async {
+  /// first. A null name means not found, with close names in the list. The
+  /// last value is true when they came from playlists. Asked at most once a
+  /// week.
+  static Future<(String?, List<String>, bool)> near(String name) async {
     final cacheKey = 'artist_map3|${name.trim().toLowerCase()}';
     final prefs = await SharedPreferences.getInstance();
     try {
       final hit = jsonDecode(prefs.getString(cacheKey) ?? '') as Map;
       if (DateTime.now().millisecondsSinceEpoch - (hit['at'] as num) < const Duration(days: 7).inMilliseconds) {
-        return (hit['name'] as String, (hit['near'] as List).cast<String>());
+        return (hit['name'] as String, (hit['near'] as List).cast<String>(), hit['lists'] == true);
       }
     } catch (_) {}
     final found = await find(name);
     final artist = found.artist;
-    if (artist == null) return (null, found.others);
+    if (artist == null) return (null, found.others, false);
     final rel = await _list('/artist/${artist['id']}/related', {'limit': '24'});
     var alike = [for (final a in rel) '${a['name']}'];
-    if (alike.isEmpty) alike = await fromPlaylists('${artist['name']}');
-    final out = ('${artist['name']}', alike);
-    await prefs.setString(cacheKey, jsonEncode({'at': DateTime.now().millisecondsSinceEpoch, 'name': out.$1, 'near': out.$2}));
+    final lists = alike.isEmpty;
+    if (lists) alike = await fromPlaylists('${artist['name']}');
+    final out = ('${artist['name']}', alike, lists && alike.isNotEmpty);
+    await prefs.setString(
+        cacheKey, jsonEncode({'at': DateTime.now().millisecondsSinceEpoch, 'name': out.$1, 'near': out.$2, 'lists': out.$3}));
     return out;
   }
 
