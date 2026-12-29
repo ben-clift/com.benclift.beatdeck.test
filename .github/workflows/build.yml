@@ -17,6 +17,9 @@ jobs:
       contents: write
     env:
       PUB_CACHE: ${{ github.workspace }}/.pub-cache
+      # Only the Friends app for now. Set to 'false' to build Booth, Pro and
+      # Finder again.
+      FRIENDS_ONLY: 'true'
     steps:
       - uses: actions/checkout@v5
 
@@ -112,6 +115,7 @@ jobs:
       # BeatDeck Booth: an app of its own (lib/apps/booth_main.dart).
       - name: Build BeatDeck Booth APK
         id: booth
+        if: env.FRIENDS_ONLY != 'true'
         continue-on-error: true
         run: |
           set -o pipefail
@@ -143,6 +147,7 @@ jobs:
       # BeatDeck Pro: an app of its own (lib/apps/pro_main.dart).
       - name: Build BeatDeck Pro APK
         id: pro
+        if: env.FRIENDS_ONLY != 'true'
         continue-on-error: true
         run: |
           set -o pipefail
@@ -175,6 +180,7 @@ jobs:
       # A failure here never blocks the Friends release above.
       - name: Build BeatDeck Finder APK
         id: finder
+        if: env.FRIENDS_ONLY != 'true'
         continue-on-error: true
         run: |
           set -o pipefail
