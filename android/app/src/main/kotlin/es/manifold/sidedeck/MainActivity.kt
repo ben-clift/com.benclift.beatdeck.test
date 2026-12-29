@@ -140,16 +140,31 @@ class MainActivity : FlutterActivity() {
                         try {
                             stopPreview()
                             val mp = android.media.MediaPlayer()
-                            mp.setDataSource(call.argument<String>("path") ?: "")
-                            mp.prepare()
-                            val start = (call.argument<Number>("startMs") ?: 0).toInt().coerceIn(0, maxOf(0, mp.duration - 1000))
-                            mp.seekTo(start)
-                            mp.start()
+                            val path = call.argument<String>("path") ?: ""
+                            mp.setDataSource(path)
                             preview = mp
-                            val len = (call.argument<Number>("lenMs") ?: 30000).toLong()
-                            previewStop = Runnable { stopPreview() }
-                            previewHandler.postDelayed(previewStop!!, len)
-                            result.success(true)
+                            val begin = {
+                                val start = (call.argument<Number>("startMs") ?: 0).toInt().coerceIn(0, maxOf(0, mp.duration - 1000))
+                                mp.seekTo(start)
+                                mp.start()
+                                val len = (call.argument<Number>("lenMs") ?: 30000).toLong()
+                                previewStop = Runnable { stopPreview() }
+                                previewHandler.postDelayed(previewStop!!, len)
+                                result.success(true)
+                            }
+                            if (path.startsWith("http")) {
+                                // A web stream: load it without holding up the screen.
+                                mp.setOnPreparedListener { begin() }
+                                mp.setOnErrorListener { _, what, _ ->
+                                    stopPreview()
+                                    result.error("preview", "stream error $what", null)
+                                    true
+                                }
+                                mp.prepareAsync()
+                            } else {
+                                mp.prepare()
+                                begin()
+                            }
                         } catch (e: Exception) {
                             stopPreview()
                             result.error("preview", e.toString(), null)

@@ -41,6 +41,7 @@ import 'package:sidedeck/state/set_playlist.dart';
 import 'package:sidedeck/state/starred.dart';
 import 'package:sidedeck/suggest/dj_picks.dart';
 import 'package:sidedeck/suggest/dj_suggest.dart';
+import 'package:sidedeck/suggest/stream_source.dart';
 import 'package:sidedeck/suggest/auto_fetch.dart';
 import 'package:sidedeck/suggest/genres.dart';
 import 'package:sidedeck/suggest/shazam_watcher.dart';
@@ -2234,7 +2235,14 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                               leading: const Icon(Icons.cloud_download_outlined),
                               title: Text('${w.$1} - ${w.$2}', maxLines: 2, overflow: TextOverflow.ellipsis),
                               subtitle: Text('Suggested, not downloaded yet', style: TextStyle(color: _dim)),
+                              onTap: () => _listen(ctx, w.$1, w.$2),
                               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: 'Listen',
+                                  icon: const Icon(Icons.headphones, size: 20),
+                                  onPressed: () => _listen(ctx, w.$1, w.$2),
+                                ),
                                 IconButton(
                                   visualDensity: VisualDensity.compact,
                                   tooltip: 'Download it',
@@ -2345,6 +2353,57 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
 
   /// A playlist track that does not work: offer others like it from the
   /// phone, or download a new one, and put the choice in the same place.
+  /// Hear a suggested track straight from a source, without downloading it.
+  Future<void> _listen(BuildContext sheet, String artist, String title) async {
+    const player = MethodChannel('beatdeck/preview');
+    Future<void> stop() => player.invokeMethod<void>('stop').catchError((_) {});
+    final source = StreamSource.find(artist, title);
+    final links = {
+      'YouTube': 'https://www.youtube.com/results?search_query=${Uri.encodeQueryComponent('$artist $title')}',
+      'SoundCloud': 'https://soundcloud.com/search?q=${Uri.encodeQueryComponent('$artist $title')}',
+      'Bandcamp': 'https://bandcamp.com/search?q=${Uri.encodeQueryComponent('$artist $title')}',
+    };
+    Future<void> play(String url, int ms) async {
+      try {
+        await player.invokeMethod<void>('play', {'path': url, 'startMs': 0, 'lenMs': ms});
+      } catch (_) {
+        _toast('Could not stream it. Try one of the links.');
+      }
+    }
+
+    await showDialog<void>(
+      context: sheet,
+      builder: (ctx) => SimpleDialog(
+        title: Text('$artist - $title', maxLines: 2, overflow: TextOverflow.ellipsis),
+        children: [
+          FutureBuilder<({String? full, String? preview})>(
+            future: source,
+            builder: (_, got) {
+              if (!got.hasData) {
+                return const Padding(padding: EdgeInsets.all(16), child: Text('Looking for a stream…'));
+              }
+              final s = got.data!;
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (s.full != null)
+                  SimpleDialogOption(onPressed: () => play(s.full!, 20 * 60 * 1000), child: const Text('▶  Play the whole track (Audius)')),
+                if (s.preview != null)
+                  SimpleDialogOption(onPressed: () => play(s.preview!, 31000), child: const Text('▶  30-second preview (Deezer)')),
+                if (s.full != null || s.preview != null) SimpleDialogOption(onPressed: stop, child: const Text('■  Stop'))
+                else const Padding(padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8), child: Text('No direct stream found.')),
+              ]);
+            },
+          ),
+          for (final l in links.entries)
+            SimpleDialogOption(
+              onPressed: () => const MethodChannel('sidedeck/audio').invokeMethod<bool>('openUrl', {'url': l.value}).catchError((_) => false),
+              child: Text('Open in ${l.key}'),
+            ),
+        ],
+      ),
+    );
+    await stop();
+  }
+
   /// Downloads suggested playlist tracks.
   Future<void> _getSuggested(List<(String, String)> tracks) async {
     _toast(tracks.length == 1 ? 'Getting it…' : 'Getting ${tracks.length} tracks…');
