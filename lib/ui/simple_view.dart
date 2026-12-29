@@ -38,6 +38,7 @@ import 'package:sidedeck/state/screen_brightness.dart';
 import 'package:sidedeck/state/playlist_store.dart';
 import 'package:sidedeck/state/set_playlist.dart';
 import 'package:sidedeck/state/starred.dart';
+import 'package:sidedeck/suggest/dj_picks.dart';
 import 'package:sidedeck/suggest/auto_fetch.dart';
 import 'package:sidedeck/suggest/genres.dart';
 import 'package:sidedeck/suggest/shazam_watcher.dart';
@@ -303,6 +304,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   bool _genresOpen = false;
   bool _optionsOpen = false;
   bool _reqOpen = false;
+  bool _djOpen = false;
+  final _djName = TextEditingController();
   final Set<String> _typesOn = {}; // vocal types chosen ("Genre|Type")
   final Set<String> _subOff = {}; // sub-genres switched off
   int _decade = 0; // 0 = any year, else the first year of the decade
@@ -723,6 +726,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     _slPass.dispose();
     _artist.dispose();
     _track.dispose();
+    _djName.dispose();
     _reqGenre.dispose();
     _reqBpm.dispose();
     super.dispose();
@@ -1192,6 +1196,53 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     AutoFetch.instance.enqueueTracks([Suggestion(a, t, 0, 'your request')], widget.library);
     FocusManager.instance.primaryFocus?.unfocus();
     _toast('Looking for ${[a, t].where((x) => x.isNotEmpty).join(' - ')}. It plays next when it arrives.');
+  }
+
+  Widget _djBox() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('What would this DJ play?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _djName,
+        textInputAction: TextInputAction.search,
+        onSubmitted: (_) => _playLikeDj(),
+        decoration: const InputDecoration(labelText: 'DJ name', border: OutlineInputBorder(), isDense: true),
+      ),
+      const SizedBox(height: 8),
+      FilledButton.icon(onPressed: _playLikeDj, icon: const Icon(Ph.search, size: 18), label: const Text('Get their kind of tracks')),
+    ]);
+  }
+
+  /// Fetches a handful of tracks the named DJ would play.
+  Future<void> _playLikeDj() async {
+    final name = _djName.text.trim();
+    if (name.isEmpty) {
+      _toast("Type a DJ's name first.");
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    _toast('Finding what $name plays…');
+    try {
+      final found = await DjPicks().tracks(name);
+      if (!mounted) return;
+      if (found.isEmpty) {
+        _toast('Nothing found for $name. Check the spelling.');
+        return;
+      }
+      await _ensureAccount();
+      soulseek.manualDisconnect = false;
+      await SlskKeeper.instance.setEnabled(true);
+      final picks = found.take(8).toList();
+      final playing = widget.dj.automixOn;
+      if (playing) widget.dj.armPlayNext();
+      AutoFetch.instance.enqueueTracks(picks, widget.library);
+      _toast(playing
+          ? 'Getting ${picks.length} tracks like $name. They join the set as they arrive.'
+          : 'Getting ${picks.length} tracks like $name into your Library. Press Start to play.');
+    } catch (e) {
+      DebugLog.add('simple', 'DJ search failed: $e');
+      if (mounted) _toast('Could not search for $name.');
+    }
   }
 
   /// No artist or track: any one track of the genre or place, near the tempo.
@@ -2804,6 +2855,17 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         ],
         const SizedBox(height: 6),
         _sectionLink(
+          title: 'DJ',
+          summary: 'Tracks a DJ would play',
+          open: _djOpen,
+          onTap: () => setState(() => _djOpen = !_djOpen),
+        ),
+        if (_djOpen) ...[
+          const SizedBox(height: 10),
+          _djBox(),
+        ],
+        const SizedBox(height: 6),
+        _sectionLink(
           title: 'Projector',
           summary: 'Visuals on a wall or TV',
           open: false,
@@ -3142,7 +3204,7 @@ Container(
     final wait = _waitText();
     return Row(children: [
           _action(Ph.equalizer, 'EQ', () => _selSheetEq(), sel: _sel == 'EQ'),
-          _action(Ph.search, 'Request', () => _selSheet('Request', 'Request a track', _requestBox(running: true)),
+          _action(Ph.search, 'Request', () => _selSheet('Request', 'Request a track', Column(children: [_requestBox(running: true), const SizedBox(height: 16), _djBox()])),
               sel: _sel == 'Request' || busy, sub: busy ? wait : null),
           _action(Ph.playlistAdd, 'Import', () => _selSheet('Import', 'Import a playlist', _importBox()), sel: _sel == 'Import'),
           _action(Ph.insights, 'My style', () => _selSheet('My style', 'My style', _StyleBox(onPlayNow: () => _styleFallback(force: true))),
