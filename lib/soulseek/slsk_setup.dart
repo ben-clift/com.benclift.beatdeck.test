@@ -255,7 +255,7 @@ class SlskSetup {
             bpmHi: hi,
             steer: pin,
           );
-          if (af.lastFound || !(dj?.automixOn ?? false) || !autoFetchForAutomix) return;
+          if (af.djMode || af.lastFound || !(dj?.automixOn ?? false) || !autoFetchForAutomix) return;
           attempt++;
           // Genres you picked are never widened: only an automatic pick (no genre
           // chosen) may borrow a related genre or a wider tempo range.

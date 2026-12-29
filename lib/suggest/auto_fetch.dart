@@ -632,6 +632,57 @@ class AutoFetch extends ChangeNotifier {
   int get manualPending => _manual.length;
   bool get manualBusy => _manual.isNotEmpty || _manualRun;
 
+  // ---- A chosen DJ: their tracks replace the genre downloads ---------------
+  /// The DJ being played, or '' for the genres picked on the front page.
+  String djName = '';
+  bool get djMode => djName.isNotEmpty;
+  final List<Suggestion> _djLeft = [];
+  bool _djLooking = false;
+
+  /// Stops what is being fetched at once, while the DJ is looked up.
+  void beginDj(String name) {
+    djName = name;
+    _djLooking = true;
+    _djLeft.clear();
+    _manual.clear();
+    if (running) _stop = true;
+    notifyListeners();
+  }
+
+  /// [first] are fetched now, [rest] as the set needs them. [onPhone] are
+  /// their tracks already downloaded.
+  void playDj(String name, List<Suggestion> first, List<Suggestion> rest, List<String> onPhone, LibraryController library) {
+    if (djName != name) return; // another choice has been made since
+    _djLooking = false;
+    _djLeft
+      ..clear()
+      ..addAll(rest);
+    _requested.addAll(onPhone);
+    enqueueTracks(first, library);
+  }
+
+  void leaveDj() {
+    djName = '';
+    _djLooking = false;
+    _djLeft.clear();
+    notifyListeners();
+  }
+
+  /// In DJ mode, queues their next few tracks. False once there are none left
+  /// (and outside DJ mode), so the genres carry on.
+  bool moreDj(LibraryController library) {
+    if (!djMode) return false;
+    if (_djLooking || manualBusy) return true;
+    if (_djLeft.isEmpty) {
+      leaveDj();
+      return false;
+    }
+    final next = _djLeft.take(4).toList();
+    _djLeft.removeRange(0, next.length);
+    enqueueTracks(next, library);
+    return true;
+  }
+
   void enqueueTracks(List<Suggestion> tracks, LibraryController library, {bool style = false}) {
     if (style) {
       _styleRun = true;
@@ -1087,6 +1138,7 @@ class AutoFetch extends ChangeNotifier {
     double? bpmHi,
     bool steer = false,
   }) async {
+    if (moreDj(library)) return;
     if (running || _pipeline) return;
     lastFound = false;
     _pipeline = true;
@@ -1482,7 +1534,10 @@ class AutoFetch extends ChangeNotifier {
     while (!_stop) {
       if (dl.state == DlState.done) {
         final sp = dl.savedPath;
-        if (sp != null) _fetched.add(sp);
+        if (sp != null) {
+          _fetched.add(sp);
+          if (djMode && _manualRun) _requested.add(sp); // theirs, whatever the genre
+        }
         DebugLog.ok('fetch', 'downloaded and verified: ${sp ?? '?'}');
         return sp;
       }
@@ -1498,6 +1553,7 @@ class AutoFetch extends ChangeNotifier {
       _say('Downloading ${best.fileName} ${(dl.progress * 100).round()}%');
       await Future<void>.delayed(const Duration(seconds: 1));
     }
+    soulseek.removeDownload(dl);
     soulseek.removeDownload(dl);
     return null;
   }

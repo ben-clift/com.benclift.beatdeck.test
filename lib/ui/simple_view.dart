@@ -1637,10 +1637,13 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     unawaited(LabelPicks().labelsOf(name).then((l) {
       if (mounted) _djLabels.value = l;
     }));
+    // Whatever the genres were fetching stops now.
+    AutoFetch.instance.beginDj(name);
     try {
       final found = await DjPicks().tracks(name, year: year);
       if (!mounted) return;
       if (found.isEmpty) {
+        AutoFetch.instance.leaveDj();
         _toast('Nothing found for $name$when. Check the spelling or try another year.');
         return;
       }
@@ -1656,12 +1659,15 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       final picks = (found.take(24).toList()..shuffle()).take(8).toList();
       final playing = widget.dj.automixOn;
       if (playing) widget.dj.armPlayNext();
-      AutoFetch.instance.enqueueTracks(picks, widget.library);
+      final theirs = (await SetPlaylist.saved()).where((p) => p.name == list);
+      AutoFetch.instance.playDj(name, picks, [for (final s in found) if (!picks.contains(s)) s],
+          theirs.isEmpty ? const [] : theirs.first.paths, widget.library);
       _toast(playing
           ? 'Getting ${picks.length} tracks like $name. All ${found.length} are in the playlist "$list".'
           : 'Getting ${picks.length} tracks like $name. All ${found.length} are in the playlist "$list" in your Library.');
     } catch (e) {
       DebugLog.add('simple', 'DJ search failed: $e');
+      AutoFetch.instance.leaveDj();
       if (mounted) _toast('Could not search for $name.');
     }
   }
@@ -1830,6 +1836,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   }
 
   void _toggle(int i) {
+    AutoFetch.instance.leaveDj(); // picking a genre means genres again
     setState(() {
       if (_picked.contains(i)) {
         if (_picked.length > 1) _picked.remove(i);
@@ -1943,7 +1950,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
             for (final t in widget.library.tracks)
               if (File(t.path).existsSync() &&
                   !dj.playedRecently(t.path) &&
-                  isPickedGenre(dj.genreOf?.call(t.path) ?? t.genre, genres))
+                  // A chosen DJ: their tracks, not the genre's.
+                  (af.djMode ? af.isRequested(t.path) : isPickedGenre(dj.genreOf?.call(t.path) ?? t.genre, genres)))
                 t.path,
           ];
 
@@ -3405,6 +3413,20 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         if (widget.dj.automixOn) _miniPlayer(widget.dj),
         const SizedBox(height: 12),
         _pickUpButton(),
+        ListenableBuilder(
+          listenable: AutoFetch.instance,
+          builder: (_, __) => !AutoFetch.instance.djMode
+              ? const SizedBox.shrink()
+              : Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    avatar: const Icon(Ph.equalizer, size: 16),
+                    label: Text('Playing ${AutoFetch.instance.djName}’s kind of tracks'),
+                    onDeleted: AutoFetch.instance.leaveDj,
+                    deleteButtonTooltipMessage: 'Go back to genres',
+                  ),
+                ),
+        ),
         const Text('What do you feel like?',
             style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
