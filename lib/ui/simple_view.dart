@@ -40,6 +40,7 @@ import 'package:sidedeck/state/playlist_store.dart';
 import 'package:sidedeck/state/set_playlist.dart';
 import 'package:sidedeck/state/starred.dart';
 import 'package:sidedeck/suggest/dj_picks.dart';
+import 'package:sidedeck/suggest/dj_suggest.dart';
 import 'package:sidedeck/suggest/auto_fetch.dart';
 import 'package:sidedeck/suggest/genres.dart';
 import 'package:sidedeck/suggest/shazam_watcher.dart';
@@ -3114,6 +3115,22 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
             onChanged: _starting ? null : (v) => setState(() => _decade = v ?? 0),
           ),
         ]),
+        ],
+        if (suggestDjs([for (final i in _picked) _vibes[i].label], scene: _scene).isNotEmpty) ...[
+          const SizedBox(height: 10),
+          const Text('DJs you might like with these settings', style: TextStyle(fontSize: 14, color: Color(0xFFB8B3AA))),
+          const SizedBox(height: 4),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final name in suggestDjs([for (final i in _picked) _vibes[i].label], scene: _scene))
+              ActionChip(
+                label: Text(name),
+                // Opens the DJ section with the name filled in.
+                onPressed: () => setState(() {
+                  _djName.text = name;
+                  _djOpen = true;
+                }),
+              ),
+          ]),
         ],
         const SizedBox(height: 6),
         _sectionLink(
