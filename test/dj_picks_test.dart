@@ -2,6 +2,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sidedeck/suggest/dj_picks.dart';
 
 void main() {
+  test('tracks seen in more places come first', () {
+    final out = DjPicks.rank([
+      (('A', 'One'), 0.5),
+      (('B', 'Two'), 3),
+      (('b', 'two'), 3),
+      (('C', 'Three'), 3),
+      (('', 'No artist'), 9),
+    ]);
+    expect(out, [('B', 'Two'), ('C', 'Three'), ('A', 'One')]);
+  });
+
   test('a year takes that year and the two before', () {
     expect(DjPicks.fitsYear(2019, 2019), isTrue);
     expect(DjPicks.fitsYear(2017, 2019), isTrue);

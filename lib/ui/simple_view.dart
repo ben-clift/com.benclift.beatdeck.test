@@ -1386,7 +1386,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       await _ensureAccount();
       soulseek.manualDisconnect = false;
       await SlskKeeper.instance.setEnabled(true);
-      final picks = found.take(8).toList();
+      final picks = (found.take(24).toList()..shuffle()).take(8).toList();
       final playing = widget.dj.automixOn;
       if (playing) widget.dj.armPlayNext();
       AutoFetch.instance.enqueueTracks(picks, widget.library);
