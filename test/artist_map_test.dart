@@ -4,6 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sidedeck/suggest/artist_map.dart';
 
 void main() {
+  test('playlist neighbours are ordered by how often they appear', () {
+    expect(ArtistMap.ranked({'Wookie': 2, 'MJ Cole': 5, 'Sunship': 2}), ['MJ Cole', 'Sunship', 'Wookie']);
+  });
+
   test('spacing and a single slip still match an artist', () {
     expect(ArtistMap.key('Hughman 2'), ArtistMap.key('hughman2'));
     expect(ArtistMap.closeTo(ArtistMap.key('Hughmen2'), ArtistMap.key('Hughman2')), isTrue);

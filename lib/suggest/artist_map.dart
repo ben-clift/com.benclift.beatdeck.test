@@ -61,11 +61,42 @@ class ArtistMap {
     return (artist: null, others: [for (final a in seen.values.take(8)) '${a['name']}']);
   }
 
+  /// Who turns up alongside [name] in playlists named after them, most often
+  /// first. For artists Deezer has no "related artists" for.
+  static Future<List<String>> fromPlaylists(String name) async {
+    final want = key(name);
+    if (want.length < 4) return const []; // too short to trust a title match
+    final lists = [
+      for (final p in await _list('/search/playlist', {'q': name, 'limit': '50'}))
+        if (key('${p['title']}').contains(want)) p,
+    ];
+    final seen = <String, int>{};
+    for (final p in lists.take(12)) {
+      final here = <String>{
+        for (final t in await _list('/playlist/${p['id']}/tracks', {'limit': '100'})) '${(t['artist'] as Map?)?['name']}',
+      };
+      for (final a in here) {
+        if (key(a) != want && a != 'null' && a != 'Various Artists') seen[a] = (seen[a] ?? 0) + 1;
+      }
+    }
+    return ranked(seen);
+  }
+
+  /// Up to 24 names, most counted first.
+  static List<String> ranked(Map<String, int> counts) {
+    final names = counts.keys.toList()
+      ..sort((a, b) {
+        final c = counts[b]!.compareTo(counts[a]!);
+        return c != 0 ? c : a.toLowerCase().compareTo(b.toLowerCase());
+      });
+    return names.take(24).toList();
+  }
+
   /// The artist as spelled by the source, and up to 24 like them, closest
   /// first. A null name means not found, with close names in the list.
   /// Asked at most once a week.
   static Future<(String?, List<String>)> near(String name) async {
-    final cacheKey = 'artist_map2|${name.trim().toLowerCase()}';
+    final cacheKey = 'artist_map3|${name.trim().toLowerCase()}';
     final prefs = await SharedPreferences.getInstance();
     try {
       final hit = jsonDecode(prefs.getString(cacheKey) ?? '') as Map;
@@ -77,7 +108,9 @@ class ArtistMap {
     final artist = found.artist;
     if (artist == null) return (null, found.others);
     final rel = await _list('/artist/${artist['id']}/related', {'limit': '24'});
-    final out = ('${artist['name']}', [for (final a in rel) '${a['name']}']);
+    var alike = [for (final a in rel) '${a['name']}'];
+    if (alike.isEmpty) alike = await fromPlaylists('${artist['name']}');
+    final out = ('${artist['name']}', alike);
     await prefs.setString(cacheKey, jsonEncode({'at': DateTime.now().millisecondsSinceEpoch, 'name': out.$1, 'near': out.$2}));
     return out;
   }

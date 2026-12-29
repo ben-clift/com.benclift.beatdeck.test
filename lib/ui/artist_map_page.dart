@@ -67,11 +67,15 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     }
   }
 
-  void _showTheirs() {
+  void _tab(bool theirs) {
+    if (!theirs) _stop();
     setState(() {
-      _theirs = true;
-      _picking = false;
-      _songs = ArtistMap.songs(_centre);
+      _theirs = theirs;
+      if (theirs) {
+        _songs ??= ArtistMap.songs(_centre);
+      } else {
+        _playing = '';
+      }
     });
   }
 
@@ -98,9 +102,8 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
         _note = '';
         _picking = false;
         _playing = '';
-        // Too new or small to have neighbours: show their tracks instead.
-        _theirs = got.$2.isEmpty;
-        _songs = _theirs ? ArtistMap.songs(found) : null;
+        _theirs = false; // the map first; their tracks are the other tab
+        _songs = null;
       });
     } catch (_) {
       if (mounted && ask == _ask) setState(() => _note = 'Could not look that up. Check your internet.');
@@ -113,21 +116,6 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     return Scaffold(
       backgroundColor: t.bg,
       appBar: AppBar(backgroundColor: t.bg, title: const Text('Artist map'), actions: [
-        if (_centre.isNotEmpty && !_picking && _near.isNotEmpty)
-          TextButton(
-            onPressed: () {
-              if (_theirs) {
-                _stop();
-                setState(() {
-                  _theirs = false;
-                  _playing = '';
-                });
-              } else {
-                _showTheirs();
-              }
-            },
-            child: Text(_theirs ? 'Map' : 'Their tracks'),
-          ),
         if (_centre.isNotEmpty)
           TextButton(
             onPressed: () => setState(() => _picking = !_picking),
@@ -153,6 +141,16 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
             ]),
           ),
           if (_note.isNotEmpty) Padding(padding: const EdgeInsets.all(12), child: Text(_note, style: TextStyle(color: t.muted))),
+          if (_centre.isNotEmpty && !_picking)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [ButtonSegment(value: false, label: Text('Map')), ButtonSegment(value: true, label: Text('Tracks'))],
+                selected: {_theirs},
+                onSelectionChanged: (v) => _tab(v.first),
+              ),
+            ),
           if (_note.isNotEmpty && _others.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -161,7 +159,13 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
           Expanded(
               child: _centre.isEmpty || _picking
                   ? _suggestions()
-                  : (_theirs ? _tracks() : LayoutBuilder(builder: (context, c) => _map(context, c.biggest)))),
+                  : (_theirs
+                      ? _tracks()
+                      : (_near.isEmpty
+                          ? Center(
+                              child: Text('No similar artists found for $_centre yet.\nTheir own music is under Tracks.',
+                                  textAlign: TextAlign.center, style: TextStyle(color: t.muted)))
+                          : LayoutBuilder(builder: (context, c) => _map(context, c.biggest))))),
           if (_centre.isNotEmpty && !_picking)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
