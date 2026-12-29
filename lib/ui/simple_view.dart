@@ -116,14 +116,20 @@ const _vibes = <_Vibe>[
   // Added later, so at the end: saved picks are positions in this list.
   _Vibe('Downtempo', ['downtempo', 'trip hop']),
   _Vibe('Ambient', ['ambient', 'dark ambient', 'ambient techno', 'ambient house']),
+  // The playa sound: rolling, melodic, uplifting progressive house.
+  _Vibe('Burning Man house', ['progressive house', 'melodic house and techno', 'melodic techno', 'organic house', 'melodic deep house', 'playa tech']),
 ];
 
-/// The order the genre buttons are shown in: the chill ones together.
+/// The order the genre buttons are shown in: Burning Man house by House, the
+/// chill ones together.
 final List<int> _vibeOrder = () {
   final order = [for (var i = 0; i < _vibes.length; i++) i];
   final late = [for (final l in const ['Downtempo', 'Ambient']) _vibes.indexWhere((v) => v.label == l)];
   order.removeWhere(late.contains);
   order.insertAll(order.indexOf(_vibes.indexWhere((v) => v.label == 'Chill out')) + 1, late);
+  final playa = _vibes.indexWhere((v) => v.label == 'Burning Man house');
+  order.remove(playa);
+  order.insert(order.indexOf(_vibes.indexWhere((v) => v.label == 'House')) + 1, playa);
   return order;
 }();
 
