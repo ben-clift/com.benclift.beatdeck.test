@@ -1288,6 +1288,12 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   Widget _makeSetBox() {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Text('Make me a set', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _djName,
+        builder: (_, v, __) => v.text.trim().isEmpty
+            ? const SizedBox.shrink()
+            : Text('Uses what ${v.text.trim()} would play (the DJ below)', style: const TextStyle(fontSize: 14, color: Color(0xFFB8B3AA))),
+      ),
       const SizedBox(height: 8),
       TextField(
         controller: _setAsk,
@@ -1320,6 +1326,12 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   Future<void> _makeSet() async {
     final asked = _setAsk.text.trim();
     final req = SetRequest.parse(asked, [for (final v in _vibes) v.label]);
+    // A DJ filled in below decides the set, unless the request names a style.
+    final dj = _djName.text.trim();
+    if (dj.isNotEmpty && req.style == null) {
+      await _makeDjSet(dj, req);
+      return;
+    }
     final vibe = req.style != null
         ? _vibes.firstWhere((v) => v.label == req.style)
         : (_picked.isEmpty ? null : _vibes[_picked.first]);
@@ -1364,6 +1376,93 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       ),
     );
     if (play == true && mounted) await _playSet(set.paths);
+  }
+
+  /// The tracks on the phone that are among [theirs], ready for ordering.
+  List<(FlowTrack, int)> _djPool(List<Suggestion> theirs) {
+    return [
+      for (final t in widget.library.tracks)
+        if (File(t.path).existsSync() &&
+            !Dislikes.instance.hasTrack(t.artist, t.title) &&
+            !SetPlaylist.removed.contains(t.path) &&
+            theirs.any((s) => SetPlaylist.isSameTrack(s.artist, s.title, '${t.artist} ${t.title} ${t.path.split('/').last}')))
+          (
+            FlowTrack(t.path, bpm: (t.bpm ?? 0) > 0 ? t.bpm! : 124, key: t.key == null || t.key! < 0 ? null : CamelotKey.fromIndex(t.key!), artist: t.artist),
+            t.durationMs
+          ),
+    ];
+  }
+
+  /// A set of what the DJ in the DJ section would play, for that year.
+  Future<void> _makeDjSet(String dj, SetRequest req) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final year = _djYear.value;
+    _toast('Finding what $dj played${year == 0 ? '' : ' in $year'}…');
+    AutoFetch.instance.beginDj(dj);
+    final List<Suggestion> found;
+    try {
+      found = [
+        for (final s in await DjPicks().tracks(dj, year: year))
+          if (!Dislikes.instance.hasTrack(s.artist, s.title)) s,
+      ];
+    } catch (e) {
+      AutoFetch.instance.leaveDj();
+      DebugLog.add('simple', 'DJ set failed: $e');
+      if (mounted) _toast('Could not search for $dj.');
+      return;
+    }
+    if (!mounted) return;
+    if (found.isEmpty) {
+      AutoFetch.instance.leaveDj();
+      _toast('Nothing found for $dj. Check the spelling or try another year.');
+      return;
+    }
+    final name = SetPlaylist.nameFor(['$dj set · ${req.minutes} min'], at: DateTime.now());
+    var set = orderSet(_djPool(found), req.minutes, req.arc);
+    var id = await SetPlaylist.save(name, set.paths);
+    final onPhone = [for (final p in _djPool(found)) p.$1.path];
+    final missing = [
+      for (final s in found)
+        if (!widget.library.tracks.any((t) => SetPlaylist.isSameTrack(s.artist, s.title, '${t.artist} ${t.title} ${t.path.split('/').last}'))) s,
+    ];
+    if (id != null) await SetPlaylist.setWanted(id, [for (final s in missing) (s.artist, s.title)]);
+    final shortBy = req.minutes * 60 - set.seconds;
+    final need = shortBy > 0 ? math.min((shortBy / 270).ceil() + 2, missing.length) : 0;
+    await _ensureAccount();
+    soulseek.manualDisconnect = false;
+    await SlskKeeper.instance.setEnabled(true);
+    AutoFetch.instance.playDj(dj, missing.take(need).toList(), missing.skip(need).toList(), onPhone, widget.library);
+    if (need > 0 && id != null) unawaited(_reorderDjSet(found, req, name, id));
+    if (!mounted) return;
+    final play = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(name),
+        content: Text(set.paths.isEmpty
+            ? 'None of their tracks are on the phone yet. They are downloading now and appear in this playlist in your Library.'
+            : '${set.paths.length} tracks, about ${(set.seconds / 60).round()} min, saved to your Library.'
+                '${shortBy > 0 ? '\n\nThat is short of ${req.minutes} min, so more are downloading. They are added in order as they arrive.' : ''}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Close')),
+          if (set.paths.isNotEmpty) FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Play it now')),
+        ],
+      ),
+    );
+    if (play == true && mounted) await _playSet(set.paths);
+  }
+
+  /// Keeps the DJ set's playlist in order as downloads land, for 30 minutes.
+  Future<void> _reorderDjSet(List<Suggestion> found, SetRequest req, String name, String id) async {
+    var count = _djPool(found).length;
+    for (var i = 0; i < 60; i++) {
+      await Future<void>.delayed(const Duration(seconds: 30));
+      final pool = _djPool(found);
+      if (pool.length == count) continue;
+      count = pool.length;
+      final set = orderSet(pool, req.minutes, req.arc);
+      if (await SetPlaylist.save(name, set.paths, id: id) == null) return; // you deleted it
+      if (set.seconds >= req.minutes * 60) return;
+    }
   }
 
   Future<void> _playSet(List<String> paths) async {
