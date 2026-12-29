@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sidedeck/suggest/artist_map.dart';
 import 'package:sidedeck/suggest/dj_lists.dart';
 import 'package:sidedeck/theme/theme_settings.dart';
@@ -31,6 +32,10 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
   String _sub = ''; // '' is the whole genre
   Future<List<String>>? _tagged;
   bool _picking = false; // showing the suggestions over a map
+  bool _theirs = false; // showing the middle artist's own tracks
+  Future<List<(String, String)>>? _songs;
+  String _playing = ''; // the preview link that is sounding
+  static const _player = MethodChannel('beatdeck/preview');
 
   @override
   void initState() {
@@ -40,8 +45,33 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
 
   @override
   void dispose() {
+    _stop();
     _name.dispose();
     super.dispose();
+  }
+
+  void _stop() => _player.invokeMethod<void>('stop').catchError((_) {});
+
+  Future<void> _preview(String url) async {
+    if (_playing == url) {
+      _stop();
+      setState(() => _playing = '');
+      return;
+    }
+    setState(() => _playing = url);
+    try {
+      await _player.invokeMethod<void>('play', {'path': url, 'startMs': 0, 'lenMs': 31000});
+    } catch (_) {
+      if (mounted) setState(() => _note = 'Could not play that preview.');
+    }
+  }
+
+  void _showTheirs() {
+    setState(() {
+      _theirs = true;
+      _picking = false;
+      _songs = ArtistMap.songs(_centre);
+    });
   }
 
   Future<void> _go(String name, {bool back = false}) async {
@@ -52,9 +82,10 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     try {
       final got = await ArtistMap.near(name);
       if (!mounted || ask != _ask) return;
+      _stop();
       setState(() {
-        if (got == null || got.$2.isEmpty) {
-          _note = 'Nothing found near $name. Check the spelling.';
+        if (got == null) {
+          _note = 'Deezer has no artist called $name. Check the spelling.';
           return;
         }
         if (!back && _centre.isNotEmpty) _trail.add(_centre);
@@ -63,6 +94,10 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
         _name.text = got.$1;
         _note = '';
         _picking = false;
+        _playing = '';
+        // Too new or small to have neighbours: show their tracks instead.
+        _theirs = got.$2.isEmpty;
+        _songs = _theirs ? ArtistMap.songs(got.$1) : null;
       });
     } catch (_) {
       if (mounted && ask == _ask) setState(() => _note = 'Could not look that up. Check your internet.');
@@ -75,10 +110,25 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     return Scaffold(
       backgroundColor: t.bg,
       appBar: AppBar(backgroundColor: t.bg, title: const Text('Artist map'), actions: [
+        if (_centre.isNotEmpty && !_picking && _near.isNotEmpty)
+          TextButton(
+            onPressed: () {
+              if (_theirs) {
+                _stop();
+                setState(() {
+                  _theirs = false;
+                  _playing = '';
+                });
+              } else {
+                _showTheirs();
+              }
+            },
+            child: Text(_theirs ? 'Map' : 'Their tracks'),
+          ),
         if (_centre.isNotEmpty)
           TextButton(
             onPressed: () => setState(() => _picking = !_picking),
-            child: Text(_picking ? 'Map' : 'Suggestions'),
+            child: Text(_picking ? 'Close' : 'Suggestions'),
           ),
       ]),
       body: SafeArea(
@@ -100,7 +150,10 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
             ]),
           ),
           if (_note.isNotEmpty) Padding(padding: const EdgeInsets.all(12), child: Text(_note, style: TextStyle(color: t.muted))),
-          Expanded(child: _centre.isEmpty || _picking ? _suggestions() : LayoutBuilder(builder: (context, c) => _map(context, c.biggest))),
+          Expanded(
+              child: _centre.isEmpty || _picking
+                  ? _suggestions()
+                  : (_theirs ? _tracks() : LayoutBuilder(builder: (context, c) => _map(context, c.biggest)))),
           if (_centre.isNotEmpty && !_picking)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
@@ -115,6 +168,34 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
             ),
         ]),
       ),
+    );
+  }
+
+  /// The middle artist's releases, each with its preview.
+  Widget _tracks() {
+    final t = ThemeSettings.instance;
+    return FutureBuilder<List<(String, String)>>(
+      future: _songs,
+      builder: (_, got) {
+        if (got.connectionState == ConnectionState.waiting) {
+          return Center(child: Text('Finding tracks by $_centre…', style: TextStyle(color: t.muted)));
+        }
+        final songs = got.data ?? const <(String, String)>[];
+        if (songs.isEmpty) return Center(child: Text('No tracks found for $_centre.', style: TextStyle(color: t.muted)));
+        return ListView(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Text('$_centre on Deezer: 30-second previews', style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+          for (final s in songs)
+            ListTile(
+              dense: true,
+              leading: Icon(_playing == s.$2 && s.$2.isNotEmpty ? Icons.stop_circle : Icons.play_circle, color: s.$2.isEmpty ? t.muted : t.accentA),
+              title: Text(s.$1),
+              onTap: s.$2.isEmpty ? null : () => _preview(s.$2),
+            ),
+        ]);
+      },
     );
   }
 

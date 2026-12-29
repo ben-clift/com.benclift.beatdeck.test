@@ -34,6 +34,24 @@ class ArtistMap {
     return out;
   }
 
+  /// The artist's own releases on Deezer, newest first, as (title, preview
+  /// link). Not cached: the links expire.
+  static Future<List<(String, String)>> songs(String name) async {
+    final found = ((await _get(Uri.https('api.deezer.com', '/search/artist', {'q': name.trim(), 'limit': '1'})))['data'] as List?) ?? const [];
+    if (found.isEmpty) return const [];
+    final albums = [
+      ...(((await _get(Uri.https('api.deezer.com', '/artist/${(found.first as Map)['id']}/albums', {'limit': '50'})))['data'] as List?) ?? const []).cast<Map>(),
+    ]..sort((a, b) => '${b['release_date']}'.compareTo('${a['release_date']}'));
+    final out = <String, String>{};
+    for (final a in albums.take(8)) {
+      final tracks = ((await _get(Uri.https('api.deezer.com', '/album/${a['id']}/tracks')))['data'] as List?) ?? const [];
+      for (final t in tracks.cast<Map>()) {
+        out.putIfAbsent('${t['title']}', () => '${t['preview'] ?? ''}');
+      }
+    }
+    return [for (final e in out.entries) (e.key, e.value)];
+  }
+
   /// A box for each size, the first in the middle of [area] and the rest on
   /// an outward spiral, none overlapping. A box that cannot fit is null.
   static List<Rect?> layout(Size area, List<Size> sizes) {
