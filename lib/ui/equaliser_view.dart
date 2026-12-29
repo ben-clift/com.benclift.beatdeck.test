@@ -6,9 +6,12 @@ import 'package:sidedeck/state/eq_presets.dart';
 /// 1980s style graphic equaliser: LED spectrum analyser on the left, ten
 /// sliders on the right. The sliders shape the whole mix (master output).
 class EqualiserView extends StatefulWidget {
-  const EqualiserView({super.key, required this.dj});
+  const EqualiserView({super.key, required this.dj, this.full = false});
 
   final DjController dj;
+
+  /// Fills a whole landscape screen, with its own slim top bar (the Booth).
+  final bool full;
 
   @override
   State<EqualiserView> createState() => _EqualiserViewState();
@@ -44,6 +47,7 @@ class _EqualiserViewState extends State<EqualiserView> {
     return ListenableBuilder(
       listenable: widget.dj,
       builder: (context, _) {
+        if (widget.full) return _fullScreen(context);
         return Column(children: [
          Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
@@ -58,41 +62,83 @@ class _EqualiserViewState extends State<EqualiserView> {
          _presetRow(),
          Expanded(child: FittedBox(
           fit: BoxFit.contain,
-          child: SizedBox(
-            width: 920,
-            height: 440,
-            child: Container(
-              margin: const EdgeInsets.all(8),
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFF8E9199), width: 2),
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF303134), Color(0xFF18181A)],
-                ),
-              ),
-              child: Column(
-                children: [
-                  _header(),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Expanded(flex: 14, child: _spectrumPanel()),
-                        const SizedBox(width: 18),
-                        Expanded(flex: 12, child: _sliderPanel()),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          child: SizedBox(width: 920, height: 440, child: _rack(header: true)),
          )),
         ]);
       },
+    );
+  }
+
+  /// The analyser and sliders in their metal frame.
+  Widget _rack({required bool header}) {
+    return Container(
+      margin: const EdgeInsets.all(8),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0xFF8E9199), width: 2),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF303134), Color(0xFF18181A)],
+        ),
+      ),
+      child: Column(
+        children: [
+          if (header) ...[_header(), const SizedBox(height: 8)],
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(flex: 14, child: _spectrumPanel()),
+                const SizedBox(width: 18),
+                Expanded(flex: 12, child: _sliderPanel()),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Booth: matte graphite, one top bar, and the rack stretched to every edge.
+  Widget _fullScreen(BuildContext context) {
+    final dj = widget.dj;
+    const amber = Color(0xFFFFB03A), teal = Color(0xFF2EC4B6);
+    return ColoredBox(
+      color: const Color(0xFF0F1012),
+      child: SafeArea(
+        child: Column(children: [
+          SizedBox(
+            height: 48,
+            child: Row(children: [
+              IconButton(tooltip: 'Back', icon: const Icon(Icons.arrow_back, color: _silver), onPressed: () => Navigator.maybePop(context)),
+              const Text('EQUALISER', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: 4, color: amber)),
+              const SizedBox(width: 14),
+              Expanded(child: _presetRow()),
+              IconButton(
+                tooltip: 'Small spectrum above the decks: ${dj.stripOn ? 'on' : 'off'}',
+                icon: Icon(Icons.equalizer, color: dj.stripOn ? teal : _dim),
+                onPressed: () => dj.setStripOn(!dj.stripOn),
+              ),
+              TextButton(
+                onPressed: dj.resetMasterEq,
+                child: const Text('FLAT', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 2, color: amber)),
+              ),
+              const SizedBox(width: 6),
+            ]),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              // Drawn at a fixed height, as wide as the screen's shape.
+              builder: (_, c) {
+                const h = 400.0;
+                final w = (h * c.maxWidth / c.maxHeight).clamp(760.0, 1600.0).toDouble();
+                return FittedBox(fit: BoxFit.contain, child: SizedBox(width: w, height: h, child: _rack(header: false)));
+              },
+            ),
+          ),
+        ]),
+      ),
     );
   }
 

@@ -4210,10 +4210,13 @@ class _EqPageState extends State<_EqPage> {
   void initState() {
     super.initState();
     SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+    // The whole screen, like a piece of kit.
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
   @override
   void dispose() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     AppMode.applyOrientation();
     super.dispose();
   }
@@ -4221,13 +4224,8 @@ class _EqPageState extends State<_EqPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
-      appBar: AppBar(
-        backgroundColor: _bg,
-        toolbarHeight: 40,
-        title: const Text('Equaliser', style: TextStyle(fontSize: 16)),
-      ),
-      body: EqualiserView(dj: widget.dj),
+      backgroundColor: const Color(0xFF0F1012),
+      body: EqualiserView(dj: widget.dj, full: true),
     );
   }
 }
