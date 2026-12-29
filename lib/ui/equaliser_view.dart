@@ -41,7 +41,8 @@ class _EqualiserViewState extends State<EqualiserView> {
   @override
   void dispose() {
     // Nothing is left switched on with no way to see it.
-    if (widget.full) widget.dj.fxLabClear();
+    // (after this frame: it tells the screens underneath)
+    if (widget.full) Future.microtask(widget.dj.fxLabClear);
     widget.dj.setSpectrumOn(false);
     super.dispose();
   }
