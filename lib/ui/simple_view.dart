@@ -1402,6 +1402,12 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         _toast('Nothing found for $name$when. Check the spelling or try another year.');
         return;
       }
+      // All of it goes in a playlist, so you can come back to the rest.
+      final list = year == 0 ? '$name · DJ picks' : '$name · DJ picks · $year';
+      await SetPlaylist.saveSuggestions(
+          list,
+          [for (final s in found) if (!Dislikes.instance.hasTrack(s.artist, s.title)) (s.artist, s.title)],
+          [for (final t in widget.library.tracks) (t.path, '${t.artist} ${t.title} ${t.path.split('/').last}')]);
       await _ensureAccount();
       soulseek.manualDisconnect = false;
       await SlskKeeper.instance.setEnabled(true);
@@ -1410,8 +1416,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       if (playing) widget.dj.armPlayNext();
       AutoFetch.instance.enqueueTracks(picks, widget.library);
       _toast(playing
-          ? 'Getting ${picks.length} tracks like $name. They join the set as they arrive.'
-          : 'Getting ${picks.length} tracks like $name into your Library. Press Start to play.');
+          ? 'Getting ${picks.length} tracks like $name. All ${found.length} are in the playlist "$list".'
+          : 'Getting ${picks.length} tracks like $name. All ${found.length} are in the playlist "$list" in your Library.');
     } catch (e) {
       DebugLog.add('simple', 'DJ search failed: $e');
       if (mounted) _toast('Could not search for $name.');

@@ -14,6 +14,7 @@ import 'package:sidedeck/soulseek/storage_guard.dart';
 import 'package:sidedeck/soulseek/soulseek_client.dart';
 import 'package:sidedeck/state/avoids.dart';
 import 'package:sidedeck/state/dislikes.dart';
+import 'package:sidedeck/state/set_playlist.dart';
 import 'package:sidedeck/automix/genre_family.dart';
 import 'package:sidedeck/suggest/genres.dart';
 import 'package:sidedeck/suggest/hardwax.dart';
@@ -1164,6 +1165,7 @@ class AutoFetch extends ChangeNotifier {
                 continue;
               }
               winner = f.dl.savedPath;
+              unawaited(SetPlaylist.arrived(f.s.artist, f.s.title, f.dl.savedPath!));
               break;
             }
             DebugLog.add('fetch', 'rejected ${f.name}: $bad. Deleting it and trying another');

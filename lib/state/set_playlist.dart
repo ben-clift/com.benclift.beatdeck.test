@@ -161,6 +161,47 @@ class SetPlaylist {
     return want.isNotEmpty && want.every(have.contains);
   }
 
+  /// Saves a DJ's playlist: the suggested tracks already on the phone go in
+  /// it, the rest are listed as not downloaded yet. The same [name] is reused.
+  /// [onPhone] is (path, title artist and file name) for each track there.
+  static Future<void> saveSuggestions(String name, List<(String, String)> tracks, List<(String, String)> onPhone) async {
+    final old = (await saved()).where((p) => p.name == name);
+    final paths = <String>[if (old.isNotEmpty) ...old.first.paths];
+    final left = <(String, String)>[];
+    for (final t in tracks) {
+      final got = onPhone.where((f) => isSameTrack(t.$1, t.$2, f.$2));
+      if (got.isEmpty) {
+        left.add(t);
+      } else if (!paths.contains(got.first.$1)) {
+        paths.add(got.first.$1);
+      }
+    }
+    final id = await save(name, paths, id: old.isEmpty ? null : old.first.id);
+    if (id != null) await setWanted(id, left);
+  }
+
+  static Future<void> _queue = Future.value();
+
+  /// A download has landed: every playlist waiting for that track gets it.
+  static Future<void> arrived(String artist, String title, String path) {
+    return _queue = _queue.then((_) async {
+      try {
+        final all = await wanted();
+        for (final e in all.entries) {
+          final hit = e.value.where((w) => isSameTrack(w.$1, w.$2, '$artist $title'));
+          if (hit.isEmpty) continue;
+          final list = (await saved()).where((p) => p.id == e.key);
+          if (list.isEmpty) continue;
+          final paths = [...list.first.paths, if (!list.first.paths.contains(path)) path];
+          await save(list.first.name, paths, id: e.key);
+          await setWanted(e.key, [for (final w in e.value) if (w != hit.first) w]);
+        }
+      } catch (_) {
+        // The Library matches it up the next time it is opened.
+      }
+    });
+  }
+
   static Future<void> delete(String id) async {
     final prefs = await SharedPreferences.getInstance();
     final store = PlaylistStore.decode(prefs.getString(_prefsKey));
