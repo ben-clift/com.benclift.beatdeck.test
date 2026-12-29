@@ -28,6 +28,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
   List<String> _near = const [];
   String _note = '';
   int _ask = 0;
+  List<String> _others = const []; // close names, when not found
   late String _genre = widget.genres.any((g) => g.$1 == widget.genre) ? widget.genre : (widget.genres.isEmpty ? '' : widget.genres.first.$1);
   String _sub = ''; // '' is the whole genre
   Future<List<String>>? _tagged;
@@ -84,20 +85,22 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
       if (!mounted || ask != _ask) return;
       _stop();
       setState(() {
-        if (got == null) {
-          _note = 'Deezer has no artist called $name. Check the spelling.';
+        _others = got.$1 == null ? got.$2 : const [];
+        final found = got.$1;
+        if (found == null) {
+          _note = 'Deezer has no artist called $name.${_others.isEmpty ? ' Check the spelling.' : ' Did you mean one of these?'}';
           return;
         }
         if (!back && _centre.isNotEmpty) _trail.add(_centre);
-        _centre = got.$1;
+        _centre = found;
         _near = got.$2;
-        _name.text = got.$1;
+        _name.text = found;
         _note = '';
         _picking = false;
         _playing = '';
         // Too new or small to have neighbours: show their tracks instead.
         _theirs = got.$2.isEmpty;
-        _songs = _theirs ? ArtistMap.songs(got.$1) : null;
+        _songs = _theirs ? ArtistMap.songs(found) : null;
       });
     } catch (_) {
       if (mounted && ask == _ask) setState(() => _note = 'Could not look that up. Check your internet.');
@@ -150,6 +153,11 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
             ]),
           ),
           if (_note.isNotEmpty) Padding(padding: const EdgeInsets.all(12), child: Text(_note, style: TextStyle(color: t.muted))),
+          if (_note.isNotEmpty && _others.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Wrap(spacing: 8, runSpacing: 4, children: [for (final n in _others) ActionChip(label: Text(n), onPressed: () => _go(n))]),
+            ),
           Expanded(
               child: _centre.isEmpty || _picking
                   ? _suggestions()
