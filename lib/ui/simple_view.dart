@@ -38,6 +38,7 @@ import 'package:sidedeck/suggest/harmony.dart';
 import 'package:sidedeck/state/screen_brightness.dart';
 import 'package:sidedeck/state/playlist_store.dart';
 import 'package:sidedeck/state/set_playlist.dart';
+import 'package:sidedeck/state/last_play.dart';
 import 'package:sidedeck/state/starred.dart';
 import 'package:sidedeck/suggest/dj_picks.dart';
 import 'package:sidedeck/suggest/dj_suggest.dart';
@@ -325,6 +326,9 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   RangeValues _bpm = const RangeValues(120, 130);
   String _note = '';
   int _run = 0;
+  LastPlay? _last; // where the set was when the app last closed
+  LastPlay? _resume; // set while Start is picking that up again
+  Timer? _lastTick;
 
   @override
   void initState() {
@@ -348,6 +352,10 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     AutoFetch.instance.inUse = (path) =>
         widget.dj.deck(0).path == path || widget.dj.deck(1).path == path || widget.dj.automixUpcoming.contains(path);
     _restore();
+    LastPlay.load().then((p) {
+      if (mounted) setState(() => _last = p);
+    }).catchError((_) {});
+    _lastTick = Timer.periodic(const Duration(seconds: 5), (_) => _saveLast());
     WidgetsBinding.instance.addPostFrameCallback((_) => _takeRoute());
     // Read artist and genre from each file's tags so the Booth can show them.
     Future.delayed(const Duration(seconds: 3), () {
@@ -738,6 +746,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     _labelName.dispose();
     _labelArtists.dispose();
     _djLabels.dispose();
+    _lastTick?.cancel();
     _djYear.dispose();
     _setAsk.dispose();
     _reqGenre.dispose();
@@ -749,6 +758,44 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _awaiting != null) _offerClipboard();
     if (state == AppLifecycleState.resumed) _takeRoute();
+    if (state != AppLifecycleState.resumed) _saveLast();
+  }
+
+  void _saveLast() {
+    final dj = widget.dj;
+    if (!dj.automixOn || _starting || dj.automixPlayingDeck < 0) return;
+    final d = dj.deck(dj.automixPlayingDeck);
+    final path = d.path;
+    if (path == null || path.isEmpty || d.position < 1) return;
+    final p = LastPlay(path, d.position, dj.automixUpcoming.take(30).toList());
+    _last = p;
+    p.save().catchError((_) {});
+  }
+
+  /// Starts the set again on the track and at the point where it stopped.
+  Future<void> _pickUp() async {
+    if (_starting || _last == null) return;
+    _resume = _last;
+    setState(() => _hub = false);
+    await _start();
+    _resume = null;
+  }
+
+  /// The "carry on" button, when there is something to carry on with.
+  Widget _pickUpButton() {
+    final p = _last;
+    if (p == null || widget.dj.automixOn || !File(p.path).existsSync()) return const SizedBox.shrink();
+    final found = widget.library.tracks.where((t) => t.path == p.path);
+    final name = found.isEmpty ? p.path.split('/').last : found.first.title;
+    final at = '${p.position ~/ 60}:${(p.position.toInt() % 60).toString().padLeft(2, '0')}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: FilledButton.icon(
+        onPressed: _starting ? null : _pickUp,
+        icon: const Icon(Ph.playArrow, size: 24),
+        label: Text('Pick up where you left off\n$name  ·  $at', maxLines: 2, overflow: TextOverflow.ellipsis),
+      ),
+    );
   }
 
   /// Everything this app downloaded to the phone, ready to send to Google Drive.
@@ -1788,7 +1835,9 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       final dj = widget.dj;
       // Only tracks that can really play now: the file is there and it was not
       // played in the last 24 hours (the player skips those).
+      final resume = _resume;
       List<String> paths() => [
+            ...?resume?.next,
             for (final t in widget.library.tracks)
               if (File(t.path).existsSync() &&
                   !dj.playedRecently(t.path) &&
@@ -1806,7 +1855,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         setState(() => _note = 'No music on the phone yet. Switch downloads on, or connect your Mac.');
         return;
       }
-      if (!hadMusic && _fetchOn) {
+      if (!hadMusic && _fetchOn && resume == null) {
         // First time: download a few tracks before anything plays.
         final started = DateTime.now();
         var asked = DateTime.fromMillisecondsSinceEpoch(0);
@@ -1834,6 +1883,10 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         if (!mounted || run != _run) return;
       }
       await MixSettings.instance.load();
+      if (resume != null && File(resume.path).existsSync()) {
+        dj.automixAllow(resume.path);
+        if (await dj.loadFile(0, resume.path)) dj.seekTo(0, resume.resumeAt(dj.deck(0).duration));
+      }
       await dj.startAutomix(paths(),
           fadeSeconds: MixSettings.instance.fade,
           startOffsetSeconds: MixSettings.instance.offset,
@@ -3108,6 +3161,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         padding: const EdgeInsets.only(left: 4, bottom: 12),
         child: Text('What do you want to do?', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
       ),
+      _pickUpButton(),
       tile('The Booth', playing ? 'Back to what is playing, or pick new genres' : 'Pick genres and start the music', Ph.equalizer,
           () => setState(() {
                 _hub = false;
@@ -3248,6 +3302,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       children: [
         if (widget.dj.automixOn) _miniPlayer(widget.dj),
         const SizedBox(height: 12),
+        _pickUpButton(),
         const Text('What do you feel like?',
             style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
