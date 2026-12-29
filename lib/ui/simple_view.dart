@@ -23,6 +23,7 @@ import 'package:sidedeck/automix/transition_style.dart';
 import 'package:sidedeck/state/app_mode.dart';
 import 'package:sidedeck/ui/admin_dialog.dart';
 import 'package:sidedeck/ui/admin_hub.dart';
+import 'package:sidedeck/ui/enter_view.dart';
 import 'package:sidedeck/state/dj_controller.dart';
 import 'package:sidedeck/state/expiry.dart';
 import 'package:sidedeck/state/library_controller.dart';
@@ -3208,7 +3209,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!(viz && MediaQuery.of(context).orientation == Orientation.landscape)) Row(children: [
+                  if (!(viz && MediaQuery.of(context).orientation == Orientation.landscape) && !(_welcome && _introDone)) Row(children: [
                     if (on && !_showChooser && !_welcome)
                       IconButton(
                         tooltip: 'Back',
@@ -3285,7 +3286,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                     ),
                   ]),
                   const SizedBox(height: 8),
-                  Expanded(child: !_introLoaded ? const SizedBox.shrink() : (!_introDone ? _intro() : (_welcome ? _welcomeView() : (on && !_showChooser ? _playing(dj) : _chooser())))),
+                  Expanded(child: !_introLoaded ? const SizedBox.shrink() : (!_introDone ? _intro() : (_welcome ? EnterView(onEnter: () => setState(() => _welcome = false)) : (on && !_showChooser ? _playing(dj) : _chooser())))),
                   if (viz && MediaQuery.of(context).orientation == Orientation.portrait) _bottomBar(dj),
                 ],
               ),
@@ -3294,61 +3295,6 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         );
       },
     );
-  }
-
-  /// Pitch screen shown after the splash: what BeatDeck does, then Enter.
-  Widget _welcomeView() {
-    Widget point(IconData icon, String title, String body) => Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, color: SideDeckTheme.accentB, size: 28),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(body, style: TextStyle(color: _dim, fontSize: 14, height: 1.3)),
-              ]),
-            ),
-          ]),
-        );
-    return Column(children: [
-      Expanded(
-        child: ListView(padding: const EdgeInsets.only(top: 8, bottom: 12), children: [
-          const Text('Your set, on its own.',
-              style: TextStyle(fontFamily: SideDeckTheme.label, fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
-          const SizedBox(height: 10),
-          Text(
-              'BeatDeck is a DJ in your pocket. Tell it what you feel like, and it finds the music and mixes it for you. '
-              'Or take over and mix by hand.',
-              style: TextStyle(color: _dim, fontSize: 16, height: 1.35)),
-          const SizedBox(height: 22),
-          point(Ph.equalizer, 'Pick a vibe, hear a set',
-              'Choose genres, mood, speed and how hard it hits. Tracks are lined up and blended in time, matched by tempo and key.'),
-          point(Icons.laptop_mac, 'Use your own library',
-              'Connect your Mac and play from your own folders without filling up your phone.'),
-          point(Icons.travel_explore, 'Find new music',
-              'Explore walks outward from an artist, label or genre to find more like it, with links to listen and buy.'),
-          point(Icons.hearing, 'Shazam a song',
-              'Name a song playing around you and BeatDeck fetches it, then more by the same artist.'),
-          point(Icons.cast, 'Visuals for the room',
-              'Put reactive visuals on a wall or TV, and change the look of the whole app.'),
-          if (!AppMode.fixed)
-          point(Icons.tune, 'Go Pro when you want',
-              'Switch to full decks with EQ, effects, loops and hot cues. Simple for a party, Pro for a proper mix.'),
-        ]),
-      ),
-      SizedBox(
-        height: 60,
-        width: double.infinity,
-        child: FilledButton.icon(
-          onPressed: () => setState(() => _welcome = false),
-          icon: const Icon(Ph.playArrow, size: 28),
-          label: const Text('Start your experience', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-        ),
-      ),
-      const SizedBox(height: 12),
-    ]);
   }
 
   /// Small "now playing" bar on the genre screen: tap it to go back.
