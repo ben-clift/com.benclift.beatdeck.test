@@ -43,6 +43,7 @@ import 'package:sidedeck/state/starred.dart';
 import 'package:sidedeck/suggest/dj_picks.dart';
 import 'package:sidedeck/suggest/dj_suggest.dart';
 import 'package:sidedeck/suggest/dj_lists.dart';
+import 'package:sidedeck/ui/artist_map_page.dart';
 import 'package:sidedeck/suggest/label_picks.dart';
 import 'package:sidedeck/suggest/stream_source.dart';
 import 'package:sidedeck/suggest/auto_fetch.dart';
@@ -1616,6 +1617,17 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         );
       }),
     );
+    if (chosen == null || !mounted) return;
+    _djName.text = chosen;
+    setState(() => _djOpen = true);
+    await _playLikeDj();
+  }
+
+  /// A map of similar artists; the one chosen there is searched like a DJ.
+  Future<void> _artistMap() async {
+    AppMode.hold(); // stays upright while typing
+    final chosen = await Navigator.of(context).push(MaterialPageRoute<String>(builder: (_) => ArtistMapPage(start: _djName.text.trim())));
+    AppMode.release();
     if (chosen == null || !mounted) return;
     _djName.text = chosen;
     setState(() => _djOpen = true);
@@ -3621,6 +3633,13 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           summary: 'Every genre and sub-genre',
           open: false,
           onTap: _pickDj,
+        ),
+        const SizedBox(height: 6),
+        _sectionLink(
+          title: 'Artist map',
+          summary: 'Who sounds like who',
+          open: false,
+          onTap: _artistMap,
         ),
         const SizedBox(height: 6),
         _sectionLink(

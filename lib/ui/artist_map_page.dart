@@ -1,0 +1,137 @@
+import 'package:flutter/material.dart';
+import 'package:sidedeck/suggest/artist_map.dart';
+import 'package:sidedeck/theme/theme_settings.dart';
+
+/// Type an artist and see who is near them. Tap a name to move there; the
+/// button closes the page and returns the name in the middle.
+class ArtistMapPage extends StatefulWidget {
+  const ArtistMapPage({super.key, this.start = ''});
+
+  final String start;
+
+  @override
+  State<ArtistMapPage> createState() => _ArtistMapPageState();
+}
+
+class _ArtistMapPageState extends State<ArtistMapPage> {
+  late final _name = TextEditingController(text: widget.start);
+  final _trail = <String>[];
+  String _centre = '';
+  List<String> _near = const [];
+  String _note = 'Type an artist to see who is near them.';
+  int _ask = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.start.isNotEmpty) _go(widget.start);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go(String name, {bool back = false}) async {
+    if (name.trim().isEmpty) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final ask = ++_ask;
+    setState(() => _note = 'Looking around $name…');
+    try {
+      final got = await ArtistMap.near(name);
+      if (!mounted || ask != _ask) return;
+      setState(() {
+        if (got == null || got.$2.isEmpty) {
+          _note = 'Nothing found near $name. Check the spelling.';
+          return;
+        }
+        if (!back && _centre.isNotEmpty) _trail.add(_centre);
+        _centre = got.$1;
+        _near = got.$2;
+        _name.text = got.$1;
+        _note = '';
+      });
+    } catch (_) {
+      if (mounted && ask == _ask) setState(() => _note = 'Could not look that up. Check your internet.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ThemeSettings.instance;
+    return Scaffold(
+      backgroundColor: t.bg,
+      appBar: AppBar(backgroundColor: t.bg, title: const Text('Artist map')),
+      body: SafeArea(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: Row(children: [
+              if (_trail.isNotEmpty)
+                IconButton(tooltip: 'Back to ${_trail.last}', icon: const Icon(Icons.undo), onPressed: () => _go(_trail.removeLast(), back: true)),
+              Expanded(
+                child: TextField(
+                  controller: _name,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: _go,
+                  decoration: const InputDecoration(labelText: 'Artist', border: OutlineInputBorder(), isDense: true),
+                ),
+              ),
+              IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: () => _go(_name.text)),
+            ]),
+          ),
+          if (_note.isNotEmpty) Padding(padding: const EdgeInsets.all(12), child: Text(_note, style: TextStyle(color: t.muted))),
+          Expanded(child: _centre.isEmpty ? const SizedBox.shrink() : LayoutBuilder(builder: (context, c) => _map(context, c.biggest))),
+          if (_centre.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.pop(context, _centre),
+                  icon: const Icon(Icons.queue_music),
+                  label: Text('Get tracks like $_centre', maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  /// Names nearer the middle are closer in sound, and bigger.
+  Widget _map(BuildContext context, Size area) {
+    final t = ThemeSettings.instance;
+    final names = [_centre, ..._near];
+    TextStyle style(int i) => TextStyle(
+          fontFamily: DefaultTextStyle.of(context).style.fontFamily,
+          fontSize: i == 0 ? 24 : (i <= 5 ? 18 : (i <= 12 ? 15 : 13)),
+          fontWeight: i <= 5 ? FontWeight.w800 : FontWeight.w500,
+          color: i == 0 ? t.accentA : (i <= 5 ? t.accentB : (i <= 12 ? t.text : t.muted)),
+        );
+    final scale = MediaQuery.textScalerOf(context);
+    final sizes = [
+      for (var i = 0; i < names.length; i++)
+        () {
+          final p = TextPainter(text: TextSpan(text: names[i], style: style(i)), textDirection: TextDirection.ltr, textScaler: scale, maxLines: 1)
+            ..layout(maxWidth: area.width - 24);
+          final s = Size(p.width + 14, p.height + 10);
+          p.dispose();
+          return s;
+        }(),
+    ];
+    final spots = ArtistMap.layout(area, sizes);
+    return Stack(children: [
+      for (var i = 0; i < names.length; i++)
+        if (spots[i] != null)
+          Positioned.fromRect(
+            rect: spots[i]!,
+            child: InkWell(
+              onTap: i == 0 ? null : () => _go(names[i]),
+              child: Center(child: Text(names[i], style: style(i), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ),
+          ),
+    ]);
+  }
+}
