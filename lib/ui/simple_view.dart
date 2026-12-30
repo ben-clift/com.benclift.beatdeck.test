@@ -45,6 +45,7 @@ import 'package:sidedeck/state/starred.dart';
 import 'package:sidedeck/suggest/dj_picks.dart';
 import 'package:sidedeck/suggest/dj_suggest.dart';
 import 'package:sidedeck/suggest/dj_lists.dart';
+import 'package:sidedeck/suggest/tiktok.dart';
 import 'package:sidedeck/ui/artist_map_page.dart';
 import 'package:sidedeck/suggest/label_picks.dart';
 import 'package:sidedeck/suggest/stream_source.dart';
@@ -296,6 +297,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   final _slPass = TextEditingController();
   bool _signing = false;
   String _signNote = '';
+  bool _tiktokOpen = false;
   String? _awaiting; // 'soundcloud' or 'spotify': waiting for a copied link
   bool _importing = false;
   final Set<int> _picked = {0};
@@ -847,6 +849,17 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   Future<void> _offerClipboard() async {
     final kind = _awaiting;
     if (kind == null || _importing) return;
+    if (kind == 'tiktok') {
+      var copied = '';
+      try {
+        copied = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+      } catch (_) {}
+      final post = RegExp(r'https?://[^\s]*tiktok\.com/\S+').firstMatch(copied)?.group(0);
+      if (post == null || !mounted) return;
+      _awaiting = null;
+      await _tikTokTune(post);
+      return;
+    }
     String text = '';
     try {
       text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim() ?? '';
@@ -1005,6 +1018,76 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       ),
     );
     if (l != null && mounted) await _showPlaylist(l);
+  }
+
+  /// Opens TikTok on posts for the chosen genre; a copied post link is read
+  /// on the way back.
+  Future<void> _openTikTok() async {
+    final url = TikTok.tagPage(_picked.isEmpty ? '' : _vibes[_picked.first].label);
+    var ok = false;
+    try {
+      ok = (await const MethodChannel('sidedeck/audio').invokeMethod<bool>('openUrl', {'url': url})) ?? false;
+    } catch (_) {}
+    if (!ok) {
+      _toast('Could not open TikTok.');
+      return;
+    }
+    _awaiting = 'tiktok';
+    _toast('On a post you like, tap Share, then Copy link, and come back here.');
+  }
+
+  Future<void> _pasteTikTok() async {
+    String copied = '';
+    try {
+      copied = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    } catch (_) {}
+    final post = RegExp(r'https?://[^\s]*tiktok\.com/\S+').firstMatch(copied)?.group(0);
+    if (post == null) {
+      _toast('Copy a TikTok post link first (Share, then Copy link).');
+      return;
+    }
+    await _tikTokTune(post);
+  }
+
+  /// Names the tune in a TikTok post and offers to play or get it.
+  Future<void> _tikTokTune(String link) async {
+    _toast('Finding the tune…');
+    TikTokTune? tune;
+    try {
+      tune = await TikTok.read(link);
+    } catch (e) {
+      DebugLog.add('simple', 'TikTok read failed: $e');
+    }
+    if (!mounted) return;
+    final t = tune;
+    if (t == null) {
+      _toast('TikTok would not say what the tune is.');
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.original ? 'No song name' : t.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+        content: Text(
+            t.original
+                ? "This post uses ${t.artist.isEmpty ? "the poster's" : "${t.artist}'s"} own sound, so TikTok has no song to name.${t.caption.isEmpty ? '' : '\n\nThe caption: ${t.caption}'}"
+                : t.artist,
+            maxLines: 8,
+            overflow: TextOverflow.ellipsis),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          if (!t.original) TextButton(onPressed: () => _listen(ctx, t.artist, t.title), child: const Text('Listen')),
+          if (!t.original)
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _getSuggested([(t.artist, t.title)]);
+              },
+              child: const Text('Get it'),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _openAndWait(String kind) async {
@@ -3645,6 +3728,19 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           open: false,
           onTap: _artistMap,
         ),
+        const SizedBox(height: 6),
+        _sectionLink(
+          title: 'TikTok',
+          summary: 'Find tunes from posts',
+          open: _tiktokOpen,
+          onTap: () => setState(() => _tiktokOpen = !_tiktokOpen),
+        ),
+        if (_tiktokOpen) ...[
+          const SizedBox(height: 10),
+          FilledButton.icon(onPressed: _openTikTok, icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Browse posts on TikTok')),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(onPressed: _pasteTikTok, icon: const Icon(Icons.paste, size: 18), label: const Text('Find the tune from a copied link')),
+        ],
         const SizedBox(height: 6),
         _sectionLink(
           title: 'Make a set',
