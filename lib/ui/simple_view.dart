@@ -1479,18 +1479,36 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     ];
   }
 
-  /// A set of what the DJ in the DJ section would play, for that year.
+  /// The DJ's tracks and their related producers' on the phone, 3 to 7, as
+  /// many as fill [minutes].
+  List<(FlowTrack, int)> _djBlend(List<Suggestion> own, List<Suggestion> related, int minutes) {
+    final mine = _djPool(own)..shuffle();
+    final ids = {for (final p in mine) p.$1.path};
+    final others = [for (final p in _djPool(related)) if (!ids.contains(p.$1.path)) p]..shuffle();
+    final out = <(FlowTrack, int)>[];
+    var ms = 0;
+    for (final p in DjPicks.blend(mine, others)) {
+      if (ms >= minutes * 60000) break;
+      out.add(p);
+      ms += p.$2;
+    }
+    return out;
+  }
+
+  /// A set around the DJ in the DJ section, from their era: 30% their own
+  /// tracks and remixes, 70% related producers.
   Future<void> _makeDjSet(String dj, SetRequest req) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final year = _djYear.value;
-    _toast('Finding what $dj played${year == 0 ? '' : ' in $year'}…');
+    _toast('Finding $dj and related producers. This can take a minute…');
     AutoFetch.instance.beginDj(dj);
-    final List<Suggestion> found;
+    final List<Suggestion> own, related;
+    final String era;
     try {
-      found = [
-        for (final s in await DjPicks().tracks(dj, year: year))
-          if (!Dislikes.instance.hasTrack(s.artist, s.title)) s,
-      ];
+      final got = await DjPicks().split(dj, year: year);
+      own = [for (final s in got.own) if (!Dislikes.instance.hasTrack(s.artist, s.title)) s];
+      related = [for (final s in got.related) if (!Dislikes.instance.hasTrack(s.artist, s.title)) s];
+      era = got.to == 0 ? '' : '${got.from} to ${got.to}';
     } catch (e) {
       AutoFetch.instance.leaveDj();
       DebugLog.add('simple', 'DJ set failed: $e');
@@ -1498,19 +1516,25 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       return;
     }
     if (!mounted) return;
+    final found = [...own, ...related];
     if (found.isEmpty) {
       AutoFetch.instance.leaveDj();
       _toast('Nothing found for $dj. Check the spelling or try another year.');
       return;
     }
     final name = SetPlaylist.nameFor(['$dj set · ${req.minutes} min'], at: DateTime.now());
-    var set = orderSet(_djPool(found), req.minutes, req.arc);
+    final pool = _djBlend(own, related, req.minutes);
+    var set = orderSet(pool, req.minutes, req.arc);
     var id = await SetPlaylist.save(name, set.paths);
-    final onPhone = [for (final p in _djPool(found)) p.$1.path];
-    final missing = [
-      for (final s in found)
-        if (!widget.library.tracks.any((t) => SetPlaylist.isSameTrack(s.artist, s.title, '${t.artist} ${t.title} ${t.path.split('/').last}'))) s,
-    ];
+    final onPhone = [for (final p in pool) p.$1.path];
+    List<Suggestion> absent(List<Suggestion> l) => [
+          for (final s in l)
+            if (!widget.library.tracks.any((t) => SetPlaylist.isSameTrack(s.artist, s.title, '${t.artist} ${t.title} ${t.path.split('/').last}'))) s,
+        ];
+    // Fetched in the same 3 to 7 pattern; whatever is left over comes after.
+    final gone = (own: absent(own), related: absent(related));
+    final mixed = DjPicks.blend(gone.own, gone.related);
+    final missing = [...mixed, for (final s in [...gone.own, ...gone.related]) if (!mixed.contains(s)) s];
     if (id != null) await SetPlaylist.setWanted(id, [for (final s in missing) (s.artist, s.title)]);
     final shortBy = req.minutes * 60 - set.seconds;
     final need = shortBy > 0 ? math.min((shortBy / 270).ceil() + 2, missing.length) : 0;
@@ -1518,16 +1542,17 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     soulseek.manualDisconnect = false;
     await SlskKeeper.instance.setEnabled(true);
     AutoFetch.instance.playDj(dj, missing.take(need).toList(), missing.skip(need).toList(), onPhone, widget.library);
-    if (need > 0 && id != null) unawaited(_reorderDjSet(found, req, name, id));
+    if (need > 0 && id != null) unawaited(_reorderDjSet(own, related, req, name, id));
     if (!mounted) return;
     final play = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(name),
-        content: Text(set.paths.isEmpty
-            ? 'None of their tracks are on the phone yet. They are downloading now and appear in this playlist in your Library.'
-            : '${set.paths.length} tracks, about ${(set.seconds / 60).round()} min, saved to your Library.'
-                '${shortBy > 0 ? '\n\nThat is short of ${req.minutes} min, so more are downloading. They are added in order as they arrive.' : ''}'),
+        content: Text((set.paths.isEmpty
+                ? 'None of these tracks are on the phone yet. They are downloading now and appear in this playlist in your Library.'
+                : '${set.paths.length} tracks, about ${(set.seconds / 60).round()} min, saved to your Library.'
+                    '${shortBy > 0 ? '\n\nThat is short of ${req.minutes} min, so more are downloading. They are added in order as they arrive.' : ''}') +
+            '\n\nAim: 30% $dj, 70% related producers${era.isEmpty ? '' : ', from $era'}.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Close')),
           if (set.paths.isNotEmpty) FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Play it now')),
@@ -1538,11 +1563,11 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   }
 
   /// Keeps the DJ set's playlist in order as downloads land, for 30 minutes.
-  Future<void> _reorderDjSet(List<Suggestion> found, SetRequest req, String name, String id) async {
-    var count = _djPool(found).length;
+  Future<void> _reorderDjSet(List<Suggestion> own, List<Suggestion> related, SetRequest req, String name, String id) async {
+    var count = _djBlend(own, related, req.minutes).length;
     for (var i = 0; i < 60; i++) {
       await Future<void>.delayed(const Duration(seconds: 30));
-      final pool = _djPool(found);
+      final pool = _djBlend(own, related, req.minutes);
       if (pool.length == count) continue;
       count = pool.length;
       final set = orderSet(pool, req.minutes, req.arc);

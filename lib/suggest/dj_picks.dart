@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sidedeck/suggest/artist_map.dart';
 import 'package:sidedeck/suggest/genres.dart';
 import 'package:sidedeck/suggest/suggest_service.dart';
 
@@ -72,6 +73,113 @@ class DjPicks {
     } catch (_) {
       return const [];
     }
+  }
+
+  /// The DJ's own tracks and remixes are 3 of every 10 in a set; related
+  /// producers are the other 7. Mixes them in that pattern and stops when the
+  /// side whose turn it is runs out, so the split holds.
+  static List<T> blend<T>(List<T> own, List<T> related) {
+    final out = <T>[];
+    var o = 0, r = 0;
+    while (true) {
+      final turn = const {1, 4, 7}.contains(out.length % 10);
+      if (turn ? o >= own.length : r >= related.length) return out;
+      out.add(turn ? own[o++] : related[r++]);
+    }
+  }
+
+  /// True when the track is by the DJ, or is their remix.
+  static bool isTheirs(String artist, String title, String dj) => namesDj(artist, dj) || namesDj(title, dj);
+
+  /// The last year of the DJ's era: the chosen year, else just after the
+  /// middle of their release years. 0 when neither is known.
+  static int eraEnd(int year, List<int> released) {
+    if (year != 0) return year;
+    final known = released.where((y) => y > 0).toList()..sort();
+    return known.isEmpty ? 0 : known[known.length ~/ 2] + 1;
+  }
+
+  /// What [dj] made ([own]) and what producers like them made ([related]), both
+  /// from the years [from] to [to] (0 when the era is not known). Looked up at
+  /// most once a week.
+  Future<({List<Suggestion> own, List<Suggestion> related, int from, int to})> split(String dj, {int year = 0}) async {
+    final name = dj.trim();
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'dj_split_v1|${name.toLowerCase()}|$year';
+    List<Suggestion> read(dynamic l) => [for (final t in (l as List)) Suggestion(t[0] as String, t[1] as String, 0, 'Like $name')];
+    try {
+      final hit = jsonDecode(prefs.getString(cacheKey) ?? '') as Map;
+      if (DateTime.now().millisecondsSinceEpoch - (hit['at'] as num) < const Duration(days: 7).inMilliseconds) {
+        final to = hit['to'] as int;
+        return (own: read(hit['own']), related: read(hit['rel']), from: to == 0 ? 0 : to - 2, to: to);
+      }
+    } catch (_) {}
+
+    List<Map> data(dynamic r) => ((r['data'] as List?) ?? const []).cast<Map>().toList();
+    final seen = <String>{};
+    final own = <Suggestion>[], related = <Suggestion>[];
+    void add(List<Suggestion> to, String artist, String title) {
+      if (artist.isEmpty || title.isEmpty || !seen.add('${artist.toLowerCase()}|${title.toLowerCase()}')) return;
+      to.add(Suggestion(artist, title, 0, 'Like $name'));
+    }
+
+    var end = year;
+    // Tracks from one artist's releases of the era, remixes first.
+    Future<List<String>> releases(Object? id, List<Map> albums, int most) async {
+      final titles = <String>[];
+      for (final a in albums.where((a) => end == 0 || fitsYear(SuggestService.yearOf(a), end)).take(most)) {
+        for (final t in data(await _get('https://api.deezer.com/album/${a['id']}/tracks?limit=50'))) {
+          titles.add('${t['title']}');
+        }
+      }
+      return [...titles.where((t) => t.toLowerCase().contains('remix')), ...titles.where((t) => !t.toLowerCase().contains('remix'))];
+    }
+
+    final artist = (await ArtistMap.find(name)).artist;
+    if (artist != null) {
+      final albums = data(await _get('https://api.deezer.com/artist/${artist['id']}/albums?limit=100'));
+      end = eraEnd(year, [for (final a in albums) SuggestService.yearOf(a)]);
+      for (final t in await releases(artist['id'], albums, 15)) {
+        add(own, '${artist['name']}', t);
+      }
+      // Their remixes of other people.
+      try {
+        var checked = 0;
+        for (final t in data(await _get('https://api.deezer.com/search?q=${Uri.encodeQueryComponent('$name remix')}&limit=50'))) {
+          if (!namesDj('${t['title']}', name) || checked >= 30) continue;
+          checked++;
+          if (end != 0 && !fitsYear(SuggestService.yearOf(await _get('https://api.deezer.com/track/${t['id']}') as Map), end)) continue;
+          add(own, '${(t['artist'] as Map?)?['name']}', '${t['title']}');
+        }
+      } catch (_) {}
+      // Related producers, taken in turns so no one of them fills the set.
+      try {
+        final each = <List<(String, String)>>[];
+        for (final a in data(await _get('https://api.deezer.com/artist/${artist['id']}/related?limit=14'))) {
+          try {
+            final theirs = data(await _get('https://api.deezer.com/artist/${a['id']}/albums?limit=60'));
+            each.add([for (final t in (await releases(a['id'], theirs, 3)).take(5)) ('${a['name']}', t)]);
+          } catch (_) {}
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        }
+        for (var i = 0; i < 5; i++) {
+          for (final list in each) {
+            if (i < list.length) add(related, list[i].$1, list[i].$2);
+          }
+        }
+      } catch (_) {}
+    }
+    // What their playlists of the era hold, which also covers a DJ with no releases.
+    for (final s in await tracks(name, year: end)) {
+      add(isTheirs(s.artist, s.title, name) ? own : related, s.artist, s.title);
+    }
+
+    if (own.isNotEmpty || related.isNotEmpty) {
+      List<List<String>> pairs(List<Suggestion> l) => [for (final s in l) [s.artist, s.title]];
+      await prefs.setString(cacheKey,
+          jsonEncode({'at': DateTime.now().millisecondsSinceEpoch, 'to': end, 'own': pairs(own), 'rel': pairs(related)}));
+    }
+    return (own: own, related: related, from: end == 0 ? 0 : end - 2, to: end);
   }
 
   /// Tracks for [dj], best evidence first. Empty when nothing is found. With a

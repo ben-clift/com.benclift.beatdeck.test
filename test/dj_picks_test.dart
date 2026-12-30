@@ -28,4 +28,18 @@ void main() {
     expect(DjPicks.namesDj('Sashay classics', 'Sasha'), isFalse);
     expect(DjPicks.namesDj('anything', '  '), isFalse);
   });
+
+  test('a set is 3 of the DJ to 7 related, and stops when a side runs out', () {
+    final mixed = DjPicks.blend(List.filled(20, 'dj'), List.filled(40, 'other'));
+    expect(mixed.take(10).where((t) => t == 'dj').length, 3);
+    expect(mixed.take(50).where((t) => t == 'dj').length, 15);
+    expect(DjPicks.blend(const <String>[], ['a', 'b', 'c']), ['a']);
+  });
+
+  test("the era is the chosen year, or around the middle of the DJ's releases", () {
+    expect(DjPicks.eraEnd(1999, [2010, 2012]), 1999);
+    expect(DjPicks.eraEnd(0, [2020, 1996, 0, 1998]), 1999);
+    expect(DjPicks.eraEnd(0, const []), 0);
+    expect(DjPicks.isTheirs('Someone', 'Song (Todd Edwards Remix)', 'Todd Edwards'), isTrue);
+  });
 }
