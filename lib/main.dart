@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sidedeck/debug/debug_log.dart';
 import 'package:sidedeck/state/app_mode.dart';
 import 'package:sidedeck/theme/sidedeck_theme.dart';
 import 'package:sidedeck/theme/theme_settings.dart';
@@ -16,8 +17,31 @@ Future<void> runBeatDeck({bool? booth}) async {
     AppMode.fixed = true;
     AppMode.simple.value = booth;
   }
+  logScreenErrors();
   await ThemeSettings.instance.load();
   runApp(const SideDeckApp());
+}
+
+/// Puts screen errors in the log, so a page that will not open says why.
+void logScreenErrors() {
+  var last = '';
+  void note(Object error, StackTrace? stack) {
+    final what = '$error'.split('\n').first;
+    if (what == last) return; // the same fault can repeat on every frame
+    last = what;
+    final where = '${stack ?? ''}'.split('\n').where((l) => l.contains('package:sidedeck')).take(3).join(' | ');
+    DebugLog.fail('screen', '$what $where');
+  }
+
+  final show = FlutterError.onError;
+  FlutterError.onError = (d) {
+    note(d.exception, d.stack);
+    show?.call(d);
+  };
+  WidgetsBinding.instance.platformDispatcher.onError = (e, s) {
+    note(e, s);
+    return false;
+  };
 }
 
 class SideDeckApp extends StatelessWidget {
