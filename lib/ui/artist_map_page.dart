@@ -27,6 +27,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
   String _centre = '';
   List<String> _near = const [];
   bool _fromLists = false; // the map is from playlists, not Deezer's own list
+  List<(String, String)> _links = const []; // which shown artists are alike
   String _note = '';
   int _ask = 0;
   List<String> _others = const []; // close names, when not found
@@ -100,6 +101,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
         _centre = found;
         _near = got.$2;
         _fromLists = got.$3;
+        _links = const [];
         _name.text = found;
         _note = '';
         _picking = false;
@@ -107,9 +109,18 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
         _theirs = false; // the map first; their tracks are the other tab
         _songs = null;
       });
+      if (got.$1 != null && !got.$3) _group(got.$1!, ask);
     } catch (_) {
       if (mounted && ask == _ask) setState(() => _note = 'Could not look that up. Check your internet.');
     }
+  }
+
+  /// Moves alike artists next to each other, once Deezer has said who is.
+  Future<void> _group(String name, int ask) async {
+    try {
+      final links = await ArtistMap.links(name);
+      if (mounted && ask == _ask) setState(() => _links = links);
+    } catch (_) {} // the map still works, ungrouped
   }
 
   @override
@@ -278,7 +289,8 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     );
   }
 
-  /// Names nearer the middle are closer in sound, and bigger.
+  /// Bigger names are closer to the middle artist; names near each other are
+  /// alike.
   Widget _map(BuildContext context, Size area) {
     final t = ThemeSettings.instance;
     final names = [_centre, ..._near];
@@ -299,11 +311,19 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
           return s;
         }(),
     ];
-    final spots = ArtistMap.layout(area, sizes);
+    final number = {for (var i = 0; i < names.length; i++) names[i]: i};
+    final links = [
+      for (final (a, b) in _links)
+        if (number[a] != null && number[b] != null) (number[a]!, number[b]!),
+    ];
+    final spots = ArtistMap.layout(area, sizes, links.isEmpty ? null : ArtistMap.cluster(names.length, links));
     return Stack(children: [
       for (var i = 0; i < names.length; i++)
         if (spots[i] != null)
-          Positioned.fromRect(
+          AnimatedPositioned.fromRect(
+            key: ValueKey(names[i]),
+            duration: const Duration(milliseconds: 600),
+            curve: Curves.easeInOut,
             rect: spots[i]!,
             child: InkWell(
               onTap: i == 0 ? null : () => _go(names[i]),
