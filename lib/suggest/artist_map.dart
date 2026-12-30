@@ -180,7 +180,7 @@ class ArtistMap {
       }
       for (final (i, j) in links) {
         final d = at[i] - at[j];
-        final pull = d * (d.distance * 0.6);
+        final pull = d * (d.distance * 1.2);
         push[i] -= pull;
         push[j] += pull;
       }
