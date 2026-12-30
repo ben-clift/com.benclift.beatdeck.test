@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sidedeck/automix/genre_family.dart';
 import 'package:sidedeck/debug/debug_log.dart';
 import 'package:sidedeck/debug/log_upload.dart';
+import 'package:sidedeck/engine/open_problem.dart';
 import 'package:sidedeck/mac/mac_sync.dart';
 import 'package:sidedeck/soulseek/storage_guard.dart';
 import 'package:sidedeck/soulseek/slsk_keeper.dart';
@@ -3170,15 +3171,27 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
 
   /// One line per track in the library with the tempo and key found, so odd
   /// readings (a drum and bass track at half speed, say) are easy to spot.
-  void _copyTempoReport() {
+  /// Every track's tempo, key, genre and length. One with no length or tempo
+  /// also says why, and those reasons are counted at the top.
+  Future<void> _copyTempoReport() async {
     const keys = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
     String key(int? k) => k == null || k < 0 || k > 23 ? '-' : '${keys[k % 12]}${k >= 12 ? 'm' : ''}';
-    final rows = [
-      for (final t in widget.library.tracks)
-        '${t.artist.isEmpty ? '' : '${t.artist} - '}${t.title} | ${t.bpm == null ? '-' : t.bpm!.toStringAsFixed(1)} BPM | ${key(t.key)} | ${t.genre.isEmpty ? '-' : t.genre} | ${(t.durationMs / 1000).round()}s'
-    ];
-    Clipboard.setData(ClipboardData(text: 'Tempo report (${rows.length} tracks)\n${rows.join('\n')}'));
-    _toast('Copied the tempo report for ${rows.length} tracks. Paste it into a message.');
+    _toast('Checking your tracks…');
+    final rows = <String>[];
+    final why = <String, int>{};
+    for (final t in [...widget.library.tracks]) {
+      var row =
+          '${t.artist.isEmpty ? '' : '${t.artist} - '}${t.title} | ${t.bpm == null ? '-' : t.bpm!.toStringAsFixed(1)} BPM | ${key(t.key)} | ${t.genre.isEmpty ? '-' : t.genre} | ${(t.durationMs / 1000).round()}s';
+      if (t.durationMs <= 0 || t.bpm == null) {
+        final problem = await openProblem(t.path);
+        why[problem] = (why[problem] ?? 0) + 1;
+        row += ' | ${t.path.split('.').last.toLowerCase()} | WHY: $problem';
+      }
+      rows.add(row);
+    }
+    final summary = [for (final e in why.entries) '${e.value} x ${e.key}'];
+    await Clipboard.setData(ClipboardData(text: ['Tempo report (${rows.length} tracks)', ...summary, ...rows].join('\n')));
+    if (mounted) _toast('Copied the tempo report for ${rows.length} tracks. Paste it into a message.');
   }
 
   void _copyLog() {

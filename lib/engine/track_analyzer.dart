@@ -95,6 +95,14 @@ double fileDecodedSec(String path) {
   }
 }
 
+/// What the decoder last complained about. Read it straight after the call
+/// that failed, on the same isolate.
+String lastDecoderError() {
+  final fn = _openLib().lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>('dj_last_error');
+  final p = fn();
+  return p == nullptr ? '' : p.toDartString();
+}
+
 double fileDurationSec(String path) {
   final lib = _openLib();
   final fn = lib.lookupFunction<Double Function(Pointer<Utf8>), double Function(Pointer<Utf8>)>(

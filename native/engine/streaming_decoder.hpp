@@ -90,6 +90,7 @@ struct StreamingDecoder {
 
   bool open(const char* path) {
     close();
+    djSetLastError(""); // so a failure never reports an older one
     if (!path || !path[0]) {
       return false;
     }
