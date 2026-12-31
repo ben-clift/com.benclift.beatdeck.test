@@ -74,8 +74,8 @@ class RequestFilters extends StatefulWidget {
 
   final TextEditingController genre;
 
-  /// Null means any tempo.
-  final ValueNotifier<double?> bpm;
+  /// The tempo from and to; null means any.
+  final ValueNotifier<RangeValues?> bpm;
 
   @override
   State<RequestFilters> createState() => _RequestFiltersState();
@@ -154,19 +154,19 @@ class _RequestFiltersState extends State<RequestFilters> {
         ),
       ),
       Row(children: [
-        Text(bpm == null ? 'BPM: any' : 'BPM: ${bpm.round()}', style: const TextStyle(fontWeight: FontWeight.w700)),
-        Expanded(
-          child: Slider(
-            min: 60,
-            max: 200,
-            divisions: 140,
-            value: bpm ?? 125,
-            label: '${(bpm ?? 125).round()}',
-            onChanged: (v) => setState(() => widget.bpm.value = v),
-          ),
-        ),
+        Text(bpm == null ? 'BPM: any' : 'BPM: ${bpm.start.round()} to ${bpm.end.round()}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        const Spacer(),
         TextButton(onPressed: bpm == null ? null : () => setState(() => widget.bpm.value = null), child: const Text('Any')),
       ]),
+      // One handle for "from", one for "to".
+      RangeSlider(
+        min: 60,
+        max: 200,
+        divisions: 140,
+        values: bpm ?? const RangeValues(60, 200),
+        labels: RangeLabels('${(bpm?.start ?? 60).round()}', '${(bpm?.end ?? 200).round()}'),
+        onChanged: (v) => setState(() => widget.bpm.value = v),
+      ),
     ]);
   }
 }

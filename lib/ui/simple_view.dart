@@ -309,7 +309,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   final _artist = TextEditingController();
   final _track = TextEditingController();
   final _reqGenre = TextEditingController();
-  final _reqBpm = ValueNotifier<double?>(null);
+  final _reqBpm = ValueNotifier<RangeValues?>(null);
   final _reqMoods = <String>{};
   double _intensity = 0;
   int _scene = 0; // 0 any, 1 mainstream, 2 underground
@@ -1979,7 +1979,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   /// No artist or track: any one track of the genre or place, near the tempo.
   /// Plays a library track of [genre] next, if there is one. Ones not heard in
   /// the last day come first, then ones near [bpm].
-  bool _playOwned(String genre, double? bpm) {
+  bool _playOwned(String genre, RangeValues? bpm) {
     final dj = widget.dj;
     if (!dj.automixOn) return false;
     final playing = dj.deck(dj.automixPlayingDeck.clamp(0, 1)).path;
@@ -1999,9 +1999,10 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     if (fresh.isNotEmpty) pool = fresh;
     if (bpm != null) {
       // Half and double time count as the same speed.
-      bool near(double b) => [b, b * 2, b / 2].any((x) => (x - bpm).abs() <= bpm * 0.06);
-      final close = [for (final t in pool) if (t.bpm != null && near(t.bpm!)) t];
-      if (close.isNotEmpty) pool = close;
+      bool inRange(double b) => [b, b * 2, b / 2].any((x) => x >= bpm.start.round() - 0.5 && x <= bpm.end.round() + 0.5);
+      pool = [for (final t in pool) if (t.bpm != null && inRange(t.bpm!)) t];
+      // Nothing of yours at that speed: look for one instead.
+      if (pool.isEmpty) return false;
     }
     final pick = pool[math.Random().nextInt(pool.length)];
     DebugLog.add('simple', 'request for $genre: playing from your library: ${_nameOf(pick.path).title}');
@@ -2023,11 +2024,11 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       // Stay with what is playing.
       final d = widget.dj.deck(widget.dj.automixPlayingDeck.clamp(0, 1));
       genre = d.path == null ? '' : (widget.dj.genreOf?.call(d.path!) ?? '');
-      final heard = bpm ?? (d.bpm > 1 ? d.bpm * d.rate : 125.0);
+      final heard = bpm != null ? (bpm.start + bpm.end) / 2 : (d.bpm > 1 ? d.bpm * d.rate : 125.0);
       if (genre.isEmpty) genre = genreForBpm(heard);
     }
     final words = [for (final m in moods) if (requestMoods[m]!.isNotEmpty) requestMoods[m]!];
-    final what = '${[...moods.map((m) => m.toLowerCase()), genre].join(', ')}${bpm == null ? '' : ' at about ${bpm.round()} BPM'}';
+    final what = '${[...moods.map((m) => m.toLowerCase()), genre].join(', ')}${bpm == null ? '' : ' at ${bpm.start.round()} to ${bpm.end.round()} BPM'}';
     FocusManager.instance.primaryFocus?.unfocus();
     if (g.isNotEmpty && widget.dj.automixOn) _carryOnIn(genre);
     // Your own music first: nothing to wait for, and it works without Soulseek.
@@ -2038,7 +2039,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       var fresh = <Suggestion>[];
       for (var n = words.length; n >= (words.isEmpty ? 0 : 1) && fresh.isEmpty; n--) {
         final found = await SuggestService().underground([...words.take(n), genre].join(' '),
-            bpmMin: bpm == null ? null : bpm - 3, bpmMax: bpm == null ? null : bpm + 3, want: 8);
+            bpmMin: bpm?.start.roundToDouble(), bpmMax: bpm?.end.roundToDouble(), want: 8);
         fresh = found.where((s) => !Dislikes.instance.hasTrack(s.artist, s.title)).toList()..shuffle();
       }
       if (moods.contains('Less vocals')) {
