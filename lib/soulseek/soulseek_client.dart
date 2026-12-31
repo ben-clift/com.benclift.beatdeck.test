@@ -112,6 +112,7 @@ class SoulseekClient extends ChangeNotifier {
   Socket? _server;
   ServerSocket? _listener;
   final FrameBuffer _serverBuf = FrameBuffer();
+  Timer? _loginWait;
   Timer? _ping;
   Timer? _notifyTimer;
   Timer? _searchTimer;
@@ -147,6 +148,14 @@ class SoulseekClient extends ChangeNotifier {
     username = user;
     status = SlskStatus.connecting;
     error = null;
+    // Half a message left from a dropped connection would garble every reply
+    // that follows, so each connection starts clean.
+    _serverBuf.clear();
+    // No answer to the login: give up, so it is tried again.
+    _loginWait?.cancel();
+    _loginWait = Timer(const Duration(seconds: 40), () {
+      if (status == SlskStatus.connecting) _serverLost('Soulseek did not answer');
+    });
     notifyListeners();
     try {
       _listener = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
@@ -206,6 +215,8 @@ class SoulseekClient extends ChangeNotifier {
         'connection ended: ${why.isEmpty ? 'signed out' : why}${up == null ? ' (never signed in)' : ' after $up s online'}');
     _onlineSince = null;
     _ping?.cancel();
+    _loginWait?.cancel();
+    _serverBuf.clear();
     _server?.destroy();
     _server = null;
     _listener?.close();

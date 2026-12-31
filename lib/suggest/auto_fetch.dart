@@ -396,7 +396,7 @@ class AutoFetch extends ChangeNotifier {
       final ready = soulseek.online && !_stop;
       running = false;
       if (!ready) {
-        _say(_stop ? 'Stopped' : 'Could not sign in to Soulseek (check name and password)');
+        _say(_stop ? 'Stopped' : signInProblem());
         return;
       }
     }
@@ -1212,7 +1212,7 @@ class AutoFetch extends ChangeNotifier {
           await Future<void>.delayed(const Duration(seconds: 2));
         }
         if (!soulseek.online) {
-          _say('Next track: could not sign in to Soulseek (check name and password)');
+          _say('Next track: ${signInProblem()}');
           return;
         }
       }
@@ -1656,3 +1656,8 @@ class _Flight {
   final SlskDownload dl;
   final String name;
 }
+
+/// Why Soulseek is not signed in. Only a refused login is the password's fault.
+String signInProblem() => (soulseek.error ?? '').startsWith('Sign in failed')
+    ? 'Soulseek refused the login (check name and password)'
+    : 'Could not reach Soulseek, still trying';
