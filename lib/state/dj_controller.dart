@@ -1910,6 +1910,18 @@ class DjController extends ChangeNotifier {
         cands.add((i, _flowOf(path) ?? FlowTrack(path)));
       }
       if (cands.isEmpty) return null;
+      // A gradual ride: stay in the playing genre while it still has tracks.
+      final here = _automixIndex >= 0 && _automixIndex < _automixQueue.length
+          ? (genreOf?.call(_automixQueue[_automixIndex]) ?? '').trim().toLowerCase()
+          : '';
+      if (here.isNotEmpty) {
+        final same = [for (final c in cands) if ((genreOf?.call(_automixQueue[c.$1]) ?? '').trim().toLowerCase() == here) c];
+        if (same.isNotEmpty) {
+          cands
+            ..clear()
+            ..addAll(same);
+        }
+      }
       final cur = _automixIndex >= 0 && _automixIndex < _automixQueue.length
           ? _flowOf(_automixQueue[_automixIndex])
           : null;

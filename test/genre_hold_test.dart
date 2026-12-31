@@ -2,6 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sidedeck/automix/genre_hold.dart';
 
 void main() {
+  test('a long journey stays longer on each genre', () {
+    expect(GenreHold.stayFor(240, journey: true).inMinutes, 40);
+    expect(GenreHold.stayFor(60, journey: true).inMinutes, 20);
+    expect(GenreHold.stayFor(480, journey: false).inMinutes, 20);
+  });
+
   test('one genre is held for twenty minutes, then a related one', () {
     final hold = GenreHold();
     const pool = ['reggae', 'ska', 'dub'];

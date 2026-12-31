@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:sidedeck/automix/genre_drift.dart';
+import 'package:sidedeck/automix/genre_hold.dart';
 import 'package:sidedeck/theme/ph.dart';
 import 'dart:io';
 import 'dart:math' as math;
@@ -4801,6 +4802,7 @@ class MixSettings {
     dj.earlyEndAfter = early;
     dj.automixStyle = style;
     dj.setFlowArc(arc, lengthMinutes: length);
+    AutoFetch.instance.hold.stay = GenreHold.stayFor(length, journey: arc == FlowArc.journey);
     save();
   }
 }
