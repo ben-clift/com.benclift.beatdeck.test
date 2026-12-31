@@ -30,6 +30,10 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
   List<String> _near = const [];
   bool _fromLists = false; // the map is from playlists, not Deezer's own list
   List<(String, String)> _links = const []; // which shown artists are alike
+  List<String> _styles = const []; // the genres the middle artist works in
+  String _style = ''; // '' shows alike artists, else that genre's artists
+  List<String> _inStyle = const [];
+  List<String> get _shown => _style.isEmpty ? _near : _inStyle;
   String _note = '';
   int _ask = 0;
   List<String> _others = const []; // close names, when not found
@@ -122,6 +126,9 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
         _near = got.$2;
         _fromLists = got.$3;
         _links = const [];
+        _styles = const [];
+        _style = '';
+        _inStyle = const [];
         _name.text = found;
         _note = '';
         _picking = false;
@@ -130,6 +137,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
         _songs = null;
       });
       if (got.$1 != null && !got.$3) _group(got.$1!, ask);
+      if (got.$1 != null) _loadStyles(got.$1!, ask);
     } catch (_) {
       if (mounted && ask == _ask) setState(() => _note = 'Could not look that up. Check your internet.');
     }
@@ -141,6 +149,31 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
       final links = await ArtistMap.links(name);
       if (mounted && ask == _ask) setState(() => _links = links);
     } catch (_) {} // the map still works, ungrouped
+  }
+
+  Future<void> _loadStyles(String name, int ask) async {
+    try {
+      final styles = await ArtistMap.genresOf(name);
+      if (mounted && ask == _ask) setState(() => _styles = styles);
+    } catch (_) {} // no genre buttons this time
+  }
+
+  /// Fills the map with another of their genres, or (with '') who is alike.
+  Future<void> _pickStyle(String style) async {
+    setState(() {
+      _style = style;
+      _inStyle = const [];
+      _note = style.isEmpty ? '' : 'Looking up $style…';
+    });
+    if (style.isEmpty) return;
+    final ask = _ask;
+    final centre = ArtistMap.key(_centre);
+    final names = [for (final n in await artistsTagged(style)) if (ArtistMap.key(n) != centre) n].take(24).toList();
+    if (!mounted || ask != _ask || _style != style) return;
+    setState(() {
+      _inStyle = names;
+      _note = names.isEmpty ? 'Nobody found for $style.' : '';
+    });
   }
 
   @override
@@ -184,7 +217,19 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
                 onSelectionChanged: (v) => _tab(v.first),
               ),
             ),
-          if (_centre.isNotEmpty && !_picking && !_theirs && _fromLists)
+          if (_centre.isNotEmpty && !_picking && !_theirs && _styles.isNotEmpty)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+              child: Row(children: [
+                for (final s in ['', ..._styles])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(label: Text(s.isEmpty ? 'Alike' : s), selected: _style == s, onSelected: (_) => _pickStyle(s)),
+                  ),
+              ]),
+            ),
+          if (_centre.isNotEmpty && !_picking && !_theirs && _fromLists && _style.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
               child: Text('Deezer lists nobody similar to $_centre, so this map is from playlists with their name.',
@@ -200,9 +245,9 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
                   ? _suggestions()
                   : (_theirs
                       ? _tracks()
-                      : (_near.isEmpty
+                      : (_shown.isEmpty
                           ? Center(
-                              child: Text('No similar artists found for $_centre yet.\nTheir own music is under Tracks.',
+                              child: Text(_style.isEmpty ? 'No similar artists found for $_centre yet.\nTheir own music is under Tracks.' : '',
                                   textAlign: TextAlign.center, style: TextStyle(color: t.muted)))
                           : LayoutBuilder(builder: (context, c) => _map(context, c.biggest))))),
           if (_centre.isNotEmpty && !_picking)
@@ -317,7 +362,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
   /// alike.
   Widget _map(BuildContext context, Size area) {
     final t = ThemeSettings.instance;
-    final names = [_centre, ..._near];
+    final names = [_centre, ..._shown];
     TextStyle style(int i) => TextStyle(
           fontFamily: DefaultTextStyle.of(context).style.fontFamily,
           fontSize: i == 0 ? 24 : (i <= 5 ? 18 : (i <= 12 ? 15 : 13)),
@@ -337,7 +382,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     ];
     final number = {for (var i = 0; i < names.length; i++) names[i]: i};
     final links = [
-      for (final (a, b) in _links)
+      for (final (a, b) in _style.isEmpty ? _links : const <(String, String)>[])
         if (number[a] != null && number[b] != null) (number[a]!, number[b]!),
     ];
     final spots = ArtistMap.layout(area, sizes, links.isEmpty ? null : ArtistMap.cluster(names.length, links));

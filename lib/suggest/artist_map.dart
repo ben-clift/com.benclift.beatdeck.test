@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sidedeck/suggest/genres.dart';
 
 /// Artists like a given one (Deezer's "related artists"), and where to put
 /// their names so the closest sit nearest the middle.
@@ -156,6 +157,40 @@ class ArtistMap {
           cacheKey, jsonEncode({'at': DateTime.now().millisecondsSinceEpoch, 'pairs': [for (final p in pairs) [p.$1, p.$2]]}));
     }
     return pairs.toList();
+  }
+
+  /// The genres the app knows among an artist's MusicBrainz tags, most used
+  /// first, up to eight.
+  static List<String> knownGenres(List<Map> tags) {
+    final sorted = [...tags]..sort((a, b) => ((b['count'] as num?) ?? 0).compareTo((a['count'] as num?) ?? 0));
+    final known = {for (final g in genreGroups) for (final i in g.$2) i.name};
+    return [
+      for (final t in sorted)
+        if (known.contains('${t['name']}'.toLowerCase())) '${t['name']}'.toLowerCase(),
+    ].take(8).toList();
+  }
+
+  /// Every genre [name] works in, to move across from. Asked at most once a
+  /// week.
+  static Future<List<String>> genresOf(String name) async {
+    final cacheKey = 'artist_genres1|${name.trim().toLowerCase()}';
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final hit = jsonDecode(prefs.getString(cacheKey) ?? '') as Map;
+      if (DateTime.now().millisecondsSinceEpoch - (hit['at'] as num) < const Duration(days: 7).inMilliseconds) {
+        return (hit['v'] as List).cast<String>();
+      }
+    } catch (_) {}
+    final url = Uri.https('musicbrainz.org', '/ws/2/artist/', {'query': 'artist:"${name.replaceAll('"', '')}"', 'fmt': 'json', 'limit': '1'});
+    final r = await http.get(url, headers: const {'User-Agent': 'BeatDeck/1.0 (personal DJ app)'}).timeout(const Duration(seconds: 20));
+    if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
+    final found = (jsonDecode(utf8.decode(r.bodyBytes))['artists'] as List?) ?? const [];
+    var out = const <String>[];
+    if (found.isNotEmpty && key('${(found.first as Map)['name']}') == key(name)) {
+      out = knownGenres((((found.first as Map)['tags'] as List?) ?? const []).cast<Map>());
+    }
+    await prefs.setString(cacheKey, jsonEncode({'at': DateTime.now().millisecondsSinceEpoch, 'v': out}));
+    return out;
   }
 
   /// Where each of [count] names would like to be, from -1 to 1 each way, with
