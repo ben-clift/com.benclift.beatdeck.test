@@ -193,6 +193,28 @@ class ArtistMap {
     return out;
   }
 
+  /// The best known tracks of the artists most like [name], as (artist,
+  /// title), one from each in turn so the closest come first.
+  static Future<List<(String, String)>> closestTracks(String name) async {
+    final alike = (await near(name)).$2.take(6).toList();
+    final each = <List<(String, String)>>[];
+    for (final other in alike) {
+      try {
+        final artist = (await find(other)).artist;
+        if (artist == null) continue;
+        each.add([for (final t in await _list('/artist/${artist['id']}/top', {'limit': '5'})) ('${artist['name']}', '${t['title']}')]);
+      } catch (_) {} // the others still do
+    }
+    return inTurn(each);
+  }
+
+  /// The first of each list, then the second of each, and so on.
+  static List<T> inTurn<T>(List<List<T>> lists) => [
+        for (var i = 0; lists.any((l) => i < l.length); i++)
+          for (final l in lists)
+            if (i < l.length) l[i],
+      ];
+
   /// Where each of [count] names would like to be, from -1 to 1 each way, with
   /// number 0 in the middle. Linked names are drawn together and the rest
   /// push apart, so alike artists form groups.

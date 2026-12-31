@@ -36,6 +36,7 @@ import 'package:sidedeck/ui/remix_finder_page.dart';
 import 'package:sidedeck/ui/storage_cleanup_page.dart';
 import 'package:sidedeck/state/dislikes.dart';
 import 'package:sidedeck/state/ratings.dart';
+import 'package:sidedeck/suggest/artist_map.dart';
 import 'package:sidedeck/suggest/owned_picks.dart';
 import 'package:sidedeck/suggest/harmony.dart';
 import 'package:sidedeck/state/screen_brightness.dart';
@@ -1866,8 +1867,14 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     // Whatever the genres were fetching stops now.
     AutoFetch.instance.beginDj(name);
     try {
-      final found = await DjPicks().tracks(name, year: year);
+      var found = await DjPicks().tracks(name, year: year);
       if (!mounted) return;
+      if (found.isEmpty) {
+        // Nothing by them: the closest artists instead.
+        found = [for (final t in await ArtistMap.closestTracks(name)) Suggestion(t.$1, t.$2, 0, 'Like $name')];
+        if (!mounted) return;
+        if (found.isNotEmpty) _toast('No tracks found for $name: getting the closest match.');
+      }
       if (found.isEmpty) {
         AutoFetch.instance.leaveDj();
         _toast('Nothing found for $name$when. Check the spelling or try another year.');

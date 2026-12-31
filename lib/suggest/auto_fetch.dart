@@ -16,6 +16,8 @@ import 'package:sidedeck/state/avoids.dart';
 import 'package:sidedeck/state/dislikes.dart';
 import 'package:sidedeck/state/set_playlist.dart';
 import 'package:sidedeck/automix/genre_family.dart';
+import 'package:sidedeck/suggest/artist_map.dart';
+import 'package:sidedeck/suggest/dj_picks.dart';
 import 'package:sidedeck/suggest/genres.dart';
 import 'package:sidedeck/suggest/hardwax.dart';
 import 'package:sidedeck/suggest/nme.dart';
@@ -431,6 +433,11 @@ class AutoFetch extends ChangeNotifier {
           await _serveAsked();
           if (_stop || (!endless && fetched >= limit)) break;
           final saved = await _fetchOne(s, null);
+          // A chosen DJ or artist whose tracks keep coming up empty.
+          if (djMode && _manualRun && !_djWidened && !_stop && soulseek.online && DjPicks.namesDj('${s.artist} ${s.title}', djName)) {
+            _djMisses = saved == null ? _djMisses + 1 : 0;
+            if (_djMisses >= 3 && await _widenDj(library)) break;
+          }
           if (saved != null) {
             fetched++;
             gotOne = true;
@@ -652,6 +659,8 @@ class AutoFetch extends ChangeNotifier {
   /// Stops what is being fetched at once, while the DJ is looked up.
   void beginDj(String name) {
     djName = name;
+    _djMisses = 0;
+    _djWidened = false;
     _djLooking = true;
     _djLeft.clear();
     _manual.clear();
@@ -691,6 +700,33 @@ class AutoFetch extends ChangeNotifier {
     _djLeft.removeRange(0, next.length);
     enqueueTracks(next, library);
     return true;
+  }
+
+  int _djMisses = 0; // their tracks not found, one after another
+  bool _djWidened = false; // already moved on to the closest artists
+
+  /// Their tracks cannot be found: get the closest artists' instead. True when
+  /// some were queued.
+  Future<bool> _widenDj(LibraryController library) async {
+    _djWidened = true;
+    final name = djName;
+    _say('Cannot find $name: looking for the closest match…');
+    try {
+      final close = [
+        for (final t in await ArtistMap.closestTracks(name))
+          if (!Dislikes.instance.hasTrack(t.$1, t.$2)) Suggestion(t.$1, t.$2, 0, 'Like $name'),
+      ];
+      if (djName != name || close.isEmpty) return false;
+      DebugLog.add('fetch', 'could not find $name, getting the closest match: ${close.take(6).map((s) => s.artist).join(', ')}');
+      _djLeft
+        ..clear()
+        ..addAll(close.skip(6));
+      enqueueTracks(close.take(6).toList(), library);
+      return true;
+    } catch (e) {
+      DebugLog.add('fetch', 'closest match to $name failed: $e');
+      return false;
+    }
   }
 
   /// Tracks you asked for by hand while something else was downloading.
