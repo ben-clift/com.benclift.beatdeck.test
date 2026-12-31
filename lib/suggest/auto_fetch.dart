@@ -16,6 +16,7 @@ import 'package:sidedeck/state/avoids.dart';
 import 'package:sidedeck/state/dislikes.dart';
 import 'package:sidedeck/state/set_playlist.dart';
 import 'package:sidedeck/automix/genre_family.dart';
+import 'package:sidedeck/automix/genre_hold.dart';
 import 'package:sidedeck/suggest/artist_map.dart';
 import 'package:sidedeck/suggest/dj_picks.dart';
 import 'package:sidedeck/suggest/genres.dart';
@@ -701,6 +702,9 @@ class AutoFetch extends ChangeNotifier {
     enqueueTracks(next, library);
     return true;
   }
+
+  /// The one genre of those chosen that is being played for now.
+  final GenreHold hold = GenreHold();
 
   int _djMisses = 0; // their tracks not found, one after another
   bool _djWidened = false; // already moved on to the closest artists

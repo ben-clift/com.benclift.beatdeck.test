@@ -426,7 +426,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     if (_drift == null) {
       final start = [...af.genres, af.genre].where((g) => relatedGenres(g).isNotEmpty);
       if (start.isEmpty) return;
-      _drift = GenreDrift(start.first.toLowerCase());
+      _drift = GenreDrift(start.first.toLowerCase(), every: 6);
       _driftFrom = [...af.genres];
       _driftSet = [...af.genres];
     }
@@ -803,7 +803,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     if (DateTime.now().difference(_lastAsk).inSeconds < 7) return;
     _lastAsk = DateTime.now();
     final pool = af.genres.isNotEmpty ? af.genres : [af.genre];
-    final g = pool[math.Random().nextInt(pool.length)];
+    final g = af.hold.pick(pool, DateTime.now());
     DebugLog.add('simple', 'only ${dj.automixUpcoming.length} of $_ahead tracks waiting: fetching another ($g)');
     dj.onNeedTrack?.call('', 0, null, '', g);
   }
@@ -4888,7 +4888,7 @@ class _MixBoxState extends State<_MixBox> {
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Mix up genres smoothly', style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: const Text('Every few tracks, move on to a related genre and artist. Needs downloads on.'),
+        subtitle: const Text('Every six tracks, move on to a related genre and artist. Needs downloads on.'),
         value: m.drift,
         onChanged: (v) => _chg(() => m.drift = v),
       ),

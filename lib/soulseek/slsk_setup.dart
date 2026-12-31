@@ -246,7 +246,8 @@ class SlskSetup {
         final rnd = math.Random();
         while (true) {
           await af.findNext(
-            genre: pool[rnd.nextInt(pool.length)],
+            // Hold one genre; only a search that found nothing tries others.
+            genre: attempt == 0 ? af.hold.pick(pool, DateTime.now()) : pool[rnd.nextInt(pool.length)],
             artist: artist,
             title: title,
             bpm: bpm,
