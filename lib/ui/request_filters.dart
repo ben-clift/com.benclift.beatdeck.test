@@ -39,6 +39,7 @@ const requestMoods = <String, String>{
   'Darker': 'dark',
   'More banging': 'banging',
   'Heavier': 'heavy',
+  'Lighter': 'light',
   'Harder': 'hard',
   'Deeper': 'deep',
   'More floating': 'atmospheric',
@@ -147,6 +148,8 @@ class _RequestFiltersState extends State<RequestFilters> {
                   if (m == 'Less vocals') widget.moods.remove('More vocals');
                   if (m == 'Acid') widget.moods.remove('Less acid');
                   if (m == 'Less acid') widget.moods.remove('Acid');
+                  if (m == 'Lighter') widget.moods.remove('Heavier');
+                  if (m == 'Heavier') widget.moods.remove('Lighter');
                   widget.moods.add(m);
                 }),
               ),
