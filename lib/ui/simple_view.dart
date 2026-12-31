@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'package:sidedeck/automix/genre_drift.dart';
 import 'package:sidedeck/theme/ph.dart';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -377,6 +379,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     AutoFetch.instance.loadSources();
     StyleSettings.instance.load();
     _loadIntro();
+    MixSettings.instance.load();
     _keepAhead = Timer.periodic(const Duration(seconds: 8), (_) {
       _flushDeletes();
       if (widget.dj.playlistActive) {
@@ -391,6 +394,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         // Mac tracks come first: no fetching while any are left.
         if (_fetchOn) {
           _styleFallback();
+          _driftGenres();
           _refill();
         }
         _libraryFallback();
@@ -398,6 +402,72 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       _autoDedupe();
       _autoClean();
     });
+  }
+
+  GenreDrift? _drift;
+  List<String> _driftFrom = const []; // your genres, to go back to
+  List<String> _driftSet = const []; // what the drift last chose
+  String? _driftPath;
+
+  /// With "Mix up genres smoothly" on, steps to a related genre every few
+  /// tracks. Choosing a genre yourself starts again from there.
+  void _driftGenres() {
+    final dj = widget.dj;
+    final af = AutoFetch.instance;
+    final on = MixSettings.instance.drift && dj.automixOn && !af.djMode;
+    if (_drift != null && (!on || !listEquals(af.genres, _driftSet))) {
+      if (!on && listEquals(af.genres, _driftSet)) _playFrom(_driftFrom);
+      _drift = null;
+    }
+    if (!on) return;
+    final path = dj.deck(dj.automixPlayingDeck.clamp(0, 1)).path;
+    if (path == null || path == _driftPath) return;
+    _driftPath = path;
+    if (_drift == null) {
+      final start = [...af.genres, af.genre].where((g) => relatedGenres(g).isNotEmpty);
+      if (start.isEmpty) return;
+      _drift = GenreDrift(start.first.toLowerCase());
+      _driftFrom = [...af.genres];
+      _driftSet = [...af.genres];
+    }
+    final next = _drift!.onTrack();
+    if (next == null) return;
+    _playFrom(next);
+    _driftSet = next;
+    DebugLog.add('simple', 'moving from ${next.first} to ${next.last}');
+    unawaited(_addRelatedArtist(_nameOf(path).artist));
+  }
+
+  void _playFrom(List<String> genres) {
+    if (genres.isEmpty) return;
+    final af = AutoFetch.instance;
+    af.genres = [...genres];
+    af.genre = genres.last;
+    af.pinned = true;
+    if (!_bpmAny) return;
+    var lo = 999.0, hi = 0.0;
+    for (final grp in genreGroups) {
+      for (final g in grp.$2) {
+        if (genres.contains(g.name)) {
+          lo = math.min(lo, g.min);
+          hi = math.max(hi, g.max);
+        }
+      }
+    }
+    if (hi > 0) {
+      af.bpmMin = lo;
+      af.bpmMax = hi;
+    }
+  }
+
+  /// One track by an artist close to the one playing.
+  Future<void> _addRelatedArtist(String artist) async {
+    if (artist.isEmpty || !soulseek.online) return;
+    try {
+      final close = (await ArtistMap.closestTracks(artist)).take(6).toList()..shuffle();
+      if (!mounted || !widget.dj.automixOn || close.isEmpty) return;
+      AutoFetch.instance.enqueueTracks([Suggestion(close.first.$1, close.first.$2, 0, 'Like $artist')], widget.library);
+    } catch (_) {} // the genre picks carry on
   }
 
   Future<void> _loadStyle() => StyleSettings.instance.load();
@@ -4678,6 +4748,7 @@ class MixSettings {
   FlowArc arc = FlowArc.off; // shape of the set
   double length = 60; // minutes the set shape is spread over
   TransitionStyle style = TransitionStyle.auto;
+  bool drift = false; // move smoothly between related genres
   bool _loaded = false;
 
   Future<void> load() async {
@@ -4691,6 +4762,7 @@ class MixSettings {
       arc = FlowArc.values[(p.getInt('mix_arc') ?? 0).clamp(0, FlowArc.values.length - 1)];
       length = (p.getDouble('mix_length') ?? 60).clamp(15, 480).toDouble();
       style = TransitionStyle.values[(p.getInt('mix_style') ?? 0).clamp(0, TransitionStyle.values.length - 1)];
+      drift = p.getBool('mix_drift') ?? false;
       _loaded = true;
     } catch (_) {}
   }
@@ -4698,6 +4770,7 @@ class MixSettings {
   Future<void> save() async {
     try {
       final p = await SharedPreferences.getInstance();
+      await p.setBool('mix_drift', drift);
       await p.setDouble('mix_fade', fade);
       await p.setDouble('mix_offset', offset);
       await p.setDouble('mix_early', early);
@@ -4797,6 +4870,13 @@ class _MixBoxState extends State<_MixBox> {
       ]),
       Text(m.style.blurb, style: const TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
       const Divider(),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Mix up genres smoothly', style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: const Text('Every few tracks, move on to a related genre and artist. Needs downloads on.'),
+        value: m.drift,
+        onChanged: (v) => _chg(() => m.drift = v),
+      ),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Auto sync', style: TextStyle(fontWeight: FontWeight.w700)),
