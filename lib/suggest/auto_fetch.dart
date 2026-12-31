@@ -738,7 +738,7 @@ class AutoFetch extends ChangeNotifier {
   void request(Suggestion s, LibraryController library) {
     _lib = library;
     if (!running) {
-      SlskSetup.dj?.armPlayNext();
+      SlskSetup.dj?.armPlayNext(asked: true);
       enqueueTracks([s], library);
       return;
     }
@@ -754,7 +754,7 @@ class AutoFetch extends ChangeNotifier {
         final s = _asked.removeAt(0);
         DebugLog.add('fetch', 'your request goes first: ${s.artist} - ${s.title}');
         // Set here, so an earlier download cannot take the "play next" place.
-        SlskSetup.dj?.armPlayNext();
+        SlskSetup.dj?.armPlayNext(asked: true);
         await _fetchOne(s, null);
       }
     } finally {

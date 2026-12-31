@@ -2023,7 +2023,9 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     if (genre.isEmpty) {
       // Stay with what is playing.
       final d = widget.dj.deck(widget.dj.automixPlayingDeck.clamp(0, 1));
-      genre = d.path == null ? '' : (widget.dj.genreOf?.call(d.path!) ?? '');
+      // What you chose comes before whatever the playing file is tagged.
+      final chosen = AutoFetch.instance.genres;
+      genre = chosen.isNotEmpty ? chosen.first : (d.path == null ? '' : (widget.dj.genreOf?.call(d.path!) ?? ''));
       final heard = bpm != null ? (bpm.start + bpm.end) / 2 : (d.bpm > 1 ? d.bpm * d.rate : 125.0);
       if (genre.isEmpty) genre = genreForBpm(heard);
       // No steady four-on-the-floor: don't stay with a genre that has one.
@@ -2209,10 +2211,15 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   /// A genre you asked for is your choice from now on: the front page moves to
   /// it and the set carries on in it. Places and unknown words change nothing.
   void _carryOnIn(String genre) {
-    final g = genre.trim().toLowerCase();
+    var g = genre.trim().toLowerCase();
     var i = _vibes.indexWhere((v) => v.genres.first == g);
     if (i < 0) i = _vibes.indexWhere((v) => v.genres.contains(g));
-    if (i < 0) return;
+    if (i < 0) {
+      // "classic roots reggae" is still roots reggae.
+      i = _vibes.indexWhere((v) => v.genres.any((x) => g.endsWith(' $x')));
+      if (i < 0) return;
+      g = _vibes[i].genres.lastWhere((x) => g.endsWith(' $x'));
+    }
     final v = _vibes[i];
     // Reggae and dub stay together; elsewhere a sub-genre narrows to itself.
     final all = v.genres.first == g || v.label == 'Reggae & dub';
@@ -2287,7 +2294,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
               if (_typesOn.contains('${v.label}|${t.$1}')) ...t.$2,
       ];
       widget.dj.vocalMode = () => AutoFetch.instance.vocal;
-      widget.dj.pickedGenres = () => AutoFetch.instance.genres;
+      widget.dj.pickedGenres = () => AutoFetch.instance.djMode ? const <String>[] : AutoFetch.instance.genres;
       SharedPreferences.getInstance().then((p) {
         p.setInt('simple_vocal', _vocal);
         p.setInt('simple_mood', _mood);

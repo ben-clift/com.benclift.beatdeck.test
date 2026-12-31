@@ -16,6 +16,7 @@ import 'package:sidedeck/engine/analysis_cache.dart';
 import 'package:sidedeck/automix/set_flow.dart';
 import 'package:sidedeck/automix/genre_family.dart';
 import 'package:sidedeck/automix/auto_fx.dart';
+import 'package:sidedeck/automix/picked_fit.dart';
 import 'package:sidedeck/automix/transition_style.dart';
 import 'package:sidedeck/engine/mix_data.dart';
 import 'package:sidedeck/state/avoids.dart';
@@ -859,6 +860,8 @@ class DjController extends ChangeNotifier {
         !_automixFading;
     if (armed) {
       _playNextArmed = false;
+      if (_askedArmed) _userOk.add(path);
+      _askedArmed = false;
       _forcePath = path;
       _mixNow = true;
       _upNext = path;
@@ -1269,7 +1272,9 @@ class DjController extends ChangeNotifier {
   String? _forcePath;
 
   /// The next download is one you asked for: it goes to the front.
-  void armPlayNext() {
+  bool _askedArmed = false; // the download awaited is one you asked for
+  void armPlayNext({bool asked = false}) {
+    _askedArmed = asked;
     _playNextArmed = true;
     _playNextAt = DateTime.now();
   }
@@ -1471,6 +1476,8 @@ class DjController extends ChangeNotifier {
       if (_wasPlayed(path) || failedPaths.contains(path) || Dislikes.instance.hasPath(path)) continue;
       if (!File(path).existsSync() || !_kindOk(path)) continue;
       if (!Avoids.instance.isEmpty && _avoided(path)) continue;
+      // Off your choice: only if nothing else could ever play.
+      if (!_fitsByLibrary(path) && _anotherFits(path)) continue;
       final c = _flowOf(path);
       var score = 0.0;
       if (cur != null && c != null && cur.bpm > 0 && c.bpm > 0) score -= bpmGapPercent(cur.bpm, c.bpm).abs();
@@ -1490,6 +1497,9 @@ class DjController extends ChangeNotifier {
 
   int? _replayPick() {
     while (_replayPool.isNotEmpty) {
+      // Ones that fit your choice come before any that do not.
+      final off = [for (final p in _replayPool) if (!_fitsByLibrary(p)) p];
+      if (off.length < _replayPool.length) _replayPool.removeWhere(off.contains);
       // Oldest-heard first, so the same few tracks never ping-pong. Tempo only
       // chooses among the longest-ago third.
       _replayPool.sort((a, b) =>
@@ -2838,6 +2848,29 @@ class DjController extends ChangeNotifier {
   final Map<String, String> _genreCache = {};
 
   /// A track's genre: the library's, else read from the file's own tags.
+  bool _fitsChoice(String path, String tag, double bpm) {
+    if (_userOk.contains(path) || (askedByName?.call(path) ?? false)) return true;
+    return fitsPicked(pickedGenres?.call() ?? const [],
+        tag: tag,
+        artist: _flowInfo[path]?.artist ?? '',
+        fileName: path.split(RegExp(r'[\\/]')).last,
+        bpm: bpm);
+  }
+
+  bool _fitsByLibrary(String path) => _fitsChoice(path, genreOf?.call(path) ?? '', _flowOf(path)?.bpm ?? 0);
+
+  /// Is there a track waiting, or heard before, that does fit the choice?
+  bool _anotherFits(String not) {
+    final waiting = _automixIndex + 1 < _automixQueue.length ? _automixQueue.sublist(_automixIndex + 1) : const <String>[];
+    return [...waiting, ..._replayPool].any((p) =>
+        p != not &&
+        !_rejected.contains(p) &&
+        !failedPaths.contains(p) &&
+        !Dislikes.instance.hasPath(p) &&
+        File(p).existsSync() &&
+        _fitsByLibrary(p));
+  }
+
   Future<String> _genreFor(String path) async {
     final known = genreOf?.call(path) ?? '';
     if (known.isNotEmpty) return known;
@@ -2892,6 +2925,17 @@ class DjController extends ChangeNotifier {
       // Genre check on the file's own tags (a new download is not in the
       // library tags yet): never dub after minimal house, except as a last
       // resort when time has run out.
+      // Stick to what you chose: something else found by the app is passed
+      // over, as long as there is a track that does fit to play instead.
+      if (!_fitsChoice(path, await _genreFor(path), inc.bpm) && _anotherFits(path)) {
+        DebugLog.add('automix', 'turned down ${path.split(RegExp(r'[\\/]')).last}: not the genre you chose');
+        if (_forcePath == path) _forcePath = null;
+        _rejected.add(path);
+        _upNext = null;
+        _flowNext = null;
+        _automixPreloaded = false;
+        return;
+      }
       final forced = _forcePath == path || (genrePinned?.call() ?? false);
       if (!forced && tier < 2 && _automixIndex >= 0 && _automixIndex < _automixQueue.length) {
         final cg = await _genreFor(_automixQueue[_automixIndex]);
