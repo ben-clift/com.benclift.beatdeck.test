@@ -428,6 +428,7 @@ class AutoFetch extends ChangeNotifier {
         }
         var gotOne = false;
         for (final s in queue) {
+          await _serveAsked();
           if (_stop || (!endless && fetched >= limit)) break;
           final saved = await _fetchOne(s, null);
           if (saved != null) {
@@ -452,6 +453,15 @@ class AutoFetch extends ChangeNotifier {
       _say('Stopped: $e');
     } finally {
       running = false;
+      // Asked for after the last track was started: fetch it now.
+      if (_asked.isNotEmpty) {
+        final left = [..._asked];
+        _asked.clear();
+        if (!_stop) {
+          SlskSetup.dj?.armPlayNext();
+          enqueueTracks(left, library);
+        }
+      }
       notifyListeners();
     }
   }
@@ -683,6 +693,39 @@ class AutoFetch extends ChangeNotifier {
     return true;
   }
 
+  /// Tracks you asked for by hand while something else was downloading.
+  final List<Suggestion> _asked = [];
+  bool _serving = false;
+
+  /// A track you asked for: fetched before anything already queued, and played
+  /// next when it lands.
+  void request(Suggestion s, LibraryController library) {
+    _lib = library;
+    if (!running) {
+      SlskSetup.dj?.armPlayNext();
+      enqueueTracks([s], library);
+      return;
+    }
+    _asked.add(s);
+    notifyListeners();
+  }
+
+  Future<void> _serveAsked() async {
+    if (_serving) return;
+    _serving = true;
+    try {
+      while (_asked.isNotEmpty && !_stop) {
+        final s = _asked.removeAt(0);
+        DebugLog.add('fetch', 'your request goes first: ${s.artist} - ${s.title}');
+        // Set here, so an earlier download cannot take the "play next" place.
+        SlskSetup.dj?.armPlayNext();
+        await _fetchOne(s, null);
+      }
+    } finally {
+      _serving = false;
+    }
+  }
+
   void enqueueTracks(List<Suggestion> tracks, LibraryController library, {bool style = false}) {
     if (style) {
       _styleRun = true;
@@ -752,7 +795,11 @@ class AutoFetch extends ChangeNotifier {
 
   /// Holds off while enough good tracks are queued up.
   Future<void> _waitForRoom() async {
-    while (!_stop && !_manualRun && _waiting() >= buffer) {
+    while (!_stop && !_manualRun && !_serving && _waiting() >= buffer) {
+      if (_asked.isNotEmpty) {
+        await _serveAsked();
+        continue;
+      }
       _say('Paused: ${_waiting()} tracks waiting to be played');
       await Future<void>.delayed(const Duration(seconds: 3));
     }

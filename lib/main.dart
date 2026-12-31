@@ -27,6 +27,8 @@ void logScreenErrors() {
   var last = '';
   void note(Object error, StackTrace? stack) {
     final what = '$error'.split('\n').first;
+    // Downloads dropping their connections is normal, not a screen fault.
+    if (what.startsWith('SocketException')) return;
     if (what == last) return; // the same fault can repeat on every frame
     last = what;
     final where = '${stack ?? ''}'.split('\n').where((l) => l.contains('package:sidedeck')).take(3).join(' | ');

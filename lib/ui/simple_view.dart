@@ -1347,8 +1347,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       _requestByStyle();
       return;
     }
-    widget.dj.armPlayNext();
-    AutoFetch.instance.enqueueTracks([Suggestion(a, t, 0, 'your request')], widget.library);
+    AutoFetch.instance.request(Suggestion(a, t, 0, 'your request'), widget.library);
     FocusManager.instance.primaryFocus?.unfocus();
     _toast('Looking for ${[a, t].where((x) => x.isNotEmpty).join(' - ')}. It plays next when it arrives.');
   }
@@ -1939,8 +1938,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         _toast('Nothing found for $what.');
         return;
       }
-      widget.dj.armPlayNext();
-      AutoFetch.instance.enqueueTracks([Suggestion(fresh.first.artist, fresh.first.title, fresh.first.bpm, 'your request')], widget.library);
+      DebugLog.add('simple', 'request for $what: ${fresh.first.artist} - ${fresh.first.title}');
+      AutoFetch.instance.request(Suggestion(fresh.first.artist, fresh.first.title, fresh.first.bpm, 'your request'), widget.library);
     } catch (_) {
       if (mounted) _toast('Could not search for $what.');
     }
@@ -2007,7 +2006,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       const SizedBox(height: 8),
       if (running) ...[
         RequestFilters(genre: _reqGenre, bpm: _reqBpm, moods: _reqMoods),
-        const Text('These are used when artist and track are empty.', style: TextStyle(fontSize: 12)),
+        const Text('Tap Play this next to get one track like this. Used when artist and track are empty.', style: TextStyle(fontSize: 12)),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(
           onPressed: _requestNow,
