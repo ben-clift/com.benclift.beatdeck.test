@@ -343,8 +343,9 @@ struct DeckFx {
         }
         const int edge = std::min(rollPos, rollLen - rollPos);
         const float g = std::min(1.0f, (float)edge / 48.0f); // no click at the loop point
-        l = rollL[rollPos] * g;
-        r = rollR[rollPos] * g;
+        // Depth: how much of the loop replaces the track.
+        l = l * (1.0f - a) + rollL[rollPos] * g * a;
+        r = r * (1.0f - a) + rollR[rollPos] * g * a;
         if (++rollPos >= rollLen) rollPos = 0;
       }
     }
@@ -431,7 +432,8 @@ struct DeckFx {
       }
       if (brActive) {
         if (want) {
-          brSpeed = std::max(0.0f, brSpeed - 1.0f / (0.7f * (float)sr));
+          // Depth: a slow wind-down (1.4 s) to a hard stop (0.2 s).
+          brSpeed = std::max(0.0f, brSpeed - 1.0f / ((1.4f - 1.2f * a) * (float)sr));
         } else {
           brSpeed = std::min(1.0f, brSpeed + 1.0f / (0.35f * (float)sr));
         }

@@ -2226,7 +2226,7 @@ class DjController extends ChangeNotifier {
     final bAt = _afxBrakeAt;
     if (autoFxLevel >= 4 && bAt != null && DateTime.now().difference(bAt).inSeconds < 15 && _fadeLen <= 10) {
       // You pressed skip: the old track slows to a stop as the new one comes in.
-      _afxSet(cur, t < 0.85 ? 512 : 0, 0.8);
+      _afxSet(cur, t < 0.85 ? 512 : 0, 0.58); // a 0.7 s stop
       return;
     }
     final (bits, amt) = autoFxMove(level: autoFxLevel, kind: kind, bpm: bpm, seconds: _fadeLen, clash: _afxClash, t: t);
