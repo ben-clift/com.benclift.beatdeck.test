@@ -2121,7 +2121,9 @@ class DjController extends ChangeNotifier {
   // or echo-out on the leaving track in a mix, a noise sweep and beat repeat
   // into the drop, a brake when you skip. Only on one deck at a time, and
   // never on a deck where you have an effect on yourself.
-  bool autoFxOn = true;
+  /// Auto FX, from 0 (none) to 10 (the most).
+  int autoFxLevel = 7;
+  bool get autoFxOn => autoFxLevel > 0;
   bool _afxClash = false; // the two tracks in this mix fight each other
 
   /// Shift a clashing incoming track up or down a semitone or two so its key
@@ -2171,20 +2173,22 @@ class DjController extends ChangeNotifier {
 
   Future<void> loadAutoFx() async {
     try {
-      autoFxOn = (await SharedPreferences.getInstance()).getBool('auto_fx') ?? true;
+      final p = await SharedPreferences.getInstance();
+      // Before there were levels this was on or off.
+      autoFxLevel = p.getInt('auto_fx_level') ?? ((p.getBool('auto_fx') ?? true) ? 7 : 0);
     } catch (_) {}
   }
 
-  Future<void> setAutoFx(bool v) async {
-    autoFxOn = v;
-    if (!v) {
+  Future<void> setAutoFxLevel(int v) async {
+    autoFxLevel = v.clamp(0, 10);
+    if (!autoFxOn) {
       for (var i = 0; i < deckCount; i++) {
         _afxSet(i, 0, 0.5);
       }
     }
     notifyListeners();
     try {
-      await (await SharedPreferences.getInstance()).setBool('auto_fx', v);
+      await (await SharedPreferences.getInstance()).setInt('auto_fx_level', autoFxLevel);
     } catch (_) {}
   }
 
@@ -2208,12 +2212,12 @@ class DjController extends ChangeNotifier {
     final bpm = d.bpm * (d.rate <= 0 ? 1 : d.rate);
     final kind = _plan?.kind ?? TransitionKind.smooth;
     final bAt = _afxBrakeAt;
-    if (bAt != null && DateTime.now().difference(bAt).inSeconds < 15 && _fadeLen <= 10) {
+    if (autoFxLevel >= 4 && bAt != null && DateTime.now().difference(bAt).inSeconds < 15 && _fadeLen <= 10) {
       // You pressed skip: the old track slows to a stop as the new one comes in.
       _afxSet(cur, t < 0.85 ? 512 : 0, 0.8);
       return;
     }
-    final (bits, amt) = autoFxMove(kind: kind, bpm: bpm, seconds: _fadeLen, clash: _afxClash, t: t);
+    final (bits, amt) = autoFxMove(level: autoFxLevel, kind: kind, bpm: bpm, seconds: _fadeLen, clash: _afxClash, t: t);
     _afxSet(cur, bits, amt);
   }
 
@@ -2242,12 +2246,14 @@ class DjController extends ChangeNotifier {
         if (pos >= b.end) continue;
         if (pos < b.start) break;
         final left = (b.end - pos) / rate;
-        if (left <= 1.0 * beat) {
+        if (autoFxLevel < 6) {
+          // Too low a setting for build-ups.
+        } else if (left <= 1.0 * beat && autoFxLevel >= 8) {
           bits = 64 | 4096; // noise sweep carries on; the last beat repeats
-          amt = 0.55;
+          amt = autoFxDepth(0.55, autoFxLevel);
         } else if (left <= 16 * beat && (b.end - b.start) / rate >= 24 * beat) {
           bits = 64;
-          amt = (0.25 + 0.4 * (1 - left / (16 * beat))).clamp(0.25, 0.65).toDouble();
+          amt = autoFxDepth((0.25 + 0.4 * (1 - left / (16 * beat))).clamp(0.25, 0.65).toDouble(), autoFxLevel);
         }
         break;
       }

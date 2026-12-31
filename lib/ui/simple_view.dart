@@ -4702,13 +4702,16 @@ class _MixBoxState extends State<_MixBox> {
         value: dj.autoSyncOn,
         onChanged: (v) => setState(() => dj.setAutoSync(v)),
       ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Auto FX', style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: const Text('Smart DJ effects on each mix: filter, echo, reverb, roll'),
-        value: dj.autoFxOn,
-        onChanged: (v) => setState(() => dj.setAutoFx(v)),
+      Text('Auto FX: ${dj.autoFxLevel == 0 ? 'off' : '${dj.autoFxLevel} of 10'}', style: const TextStyle(fontWeight: FontWeight.w700)),
+      Slider(
+        value: dj.autoFxLevel.toDouble(),
+        max: 10,
+        divisions: 10,
+        label: '${dj.autoFxLevel}',
+        onChanged: (v) => setState(() => dj.setAutoFxLevel(v.round())),
       ),
+      const Text('1-3 filter only · 4-6 adds echo and reverb · 7-10 adds spiral, roll and build-ups',
+          style: TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Auto key match', style: TextStyle(fontWeight: FontWeight.w700)),
