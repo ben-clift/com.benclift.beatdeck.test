@@ -1951,6 +1951,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     final words = [for (final m in moods) if (requestMoods[m]!.isNotEmpty) requestMoods[m]!];
     final what = '${[...moods.map((m) => m.toLowerCase()), genre].join(', ')}${bpm == null ? '' : ' at about ${bpm.round()} BPM'}';
     FocusManager.instance.primaryFocus?.unfocus();
+    if (g.isNotEmpty && widget.dj.automixOn) _carryOnIn(genre);
     // Your own music first: nothing to wait for, and it works without Soulseek.
     if (_playOwned(genre, bpm)) return;
     _toast('Looking for $what. It plays next when it arrives.');
@@ -2107,6 +2108,59 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         _picked.add(i);
       }
     });
+    _savePicks();
+  }
+
+  /// The genre choice is kept as soon as you make it, not only on Start.
+  void _savePicks() {
+    final vibes = [for (final i in _picked) '$i'];
+    final off = _subOff.toList();
+    SharedPreferences.getInstance().then((p) {
+      p.setStringList('simple_vibes', vibes);
+      p.setStringList('simple_suboff', off);
+    }).catchError((_) {});
+  }
+
+  /// A genre you asked for is your choice from now on: the front page moves to
+  /// it and the set carries on in it. Places and unknown words change nothing.
+  void _carryOnIn(String genre) {
+    final g = genre.trim().toLowerCase();
+    var i = _vibes.indexWhere((v) => v.genres.first == g);
+    if (i < 0) i = _vibes.indexWhere((v) => v.genres.contains(g));
+    if (i < 0) return;
+    final v = _vibes[i];
+    // Reggae and dub stay together; elsewhere a sub-genre narrows to itself.
+    final all = v.genres.first == g || v.label == 'Reggae & dub';
+    final on = all ? v.genres : [g];
+    setState(() {
+      _picked
+        ..clear()
+        ..add(i);
+      _subOff
+        ..removeAll(v.genres)
+        ..addAll(v.genres.where((x) => !on.contains(x)));
+    });
+    _savePicks();
+    final af = AutoFetch.instance;
+    af.leaveDj();
+    af.genres = [...on];
+    af.genre = on.first;
+    af.pinned = true;
+    var lo = 999.0, hi = 0.0;
+    for (final grp in genreGroups) {
+      for (final x in grp.$2) {
+        if (on.contains(x.name)) {
+          lo = math.min(lo, x.min);
+          hi = math.max(hi, x.max);
+        }
+      }
+    }
+    if (_bpmAny && hi > 0) {
+      af.bpmMin = lo;
+      af.bpmMax = hi;
+    }
+    af.save();
+    DebugLog.add('simple', 'the set carries on in ${v.label}');
   }
 
   /// A Soulseek account made for this phone the first time, no sign-up.
@@ -3645,7 +3699,12 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                     visualDensity: VisualDensity.compact,
                     label: Text(g),
                     selected: !_subOff.contains(g),
-                    onSelected: _starting ? null : (v) => setState(() => v ? _subOff.remove(g) : _subOff.add(g)),
+                    onSelected: _starting
+                        ? null
+                        : (v) {
+                            setState(() => v ? _subOff.remove(g) : _subOff.add(g));
+                            _savePicks();
+                          },
                   ),
               ]),
             ),
