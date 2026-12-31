@@ -9,7 +9,10 @@ import 'package:sidedeck/theme/theme_settings.dart';
 /// Type an artist and see who is near them. Tap a name to move there; the
 /// button closes the page and returns the name in the middle.
 class ArtistMapPage extends StatefulWidget {
-  const ArtistMapPage({super.key, this.start = '', this.genres = const [], this.genre = ''});
+  const ArtistMapPage({super.key, this.start = '', this.genres = const [], this.genre = '', this.year});
+
+  /// The year chosen, shared with the DJ search. 0 is any year.
+  final ValueNotifier<int>? year;
 
   final String start;
 
@@ -33,7 +36,48 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
   List<String> _styles = const []; // the genres the middle artist works in
   String _style = ''; // '' shows alike artists, else that genre's artists
   List<String> _inStyle = const [];
-  List<String> get _shown => _style.isEmpty ? _near : _inStyle;
+  late final ValueNotifier<int> _year = widget.year ?? ValueNotifier(0);
+  final Map<String, Set<int>> _years = {}; // when each artist released
+  bool _checkingYears = false;
+
+  /// The artists on the map: with a year chosen, only those who released then.
+  List<String> get _shown {
+    final all = _style.isEmpty ? _near : _inStyle;
+    final y = _year.value;
+    return y == 0 ? all : [for (final n in all) if (_years[n]?.contains(y) ?? false) n];
+  }
+
+  /// Looks up release years for the names on the map, a few at a time.
+  Future<void> _checkYears() async {
+    if (_year.value == 0) return;
+    final ask = _ask;
+    final wanted = [for (final n in _style.isEmpty ? _near : _inStyle) if (!_years.containsKey(n)) n];
+    if (wanted.isEmpty) return;
+    setState(() => _checkingYears = true);
+    for (var i = 0; i < wanted.length && mounted && ask == _ask; i += 6) {
+      await Future.wait([
+        for (final n in wanted.skip(i).take(6))
+          () async {
+            try {
+              final got = await ArtistMap.years(n);
+              _years[n] = got;
+            } catch (_) {} // left off the map until it can be checked
+          }(),
+      ]);
+      if (mounted) setState(() {});
+    }
+    if (mounted && ask == _ask) setState(() => _checkingYears = false);
+  }
+
+  void _pickYear(int year) {
+    _stop();
+    setState(() {
+      _year.value = year;
+      _playing = '';
+      _songs = _theirs ? ArtistMap.songs(_centre, year: year) : null;
+    });
+    _checkYears();
+  }
   String _note = '';
   int _ask = 0;
   List<String> _others = const []; // close names, when not found
@@ -92,7 +136,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     setState(() {
       _theirs = theirs;
       if (theirs) {
-        _songs ??= ArtistMap.songs(_centre);
+        _songs ??= ArtistMap.songs(_centre, year: _year.value);
       } else {
         _playing = '';
       }
@@ -135,7 +179,9 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
         _playing = '';
         _theirs = false; // the map first; their tracks are the other tab
         _songs = null;
+        _checkingYears = false;
       });
+      _checkYears();
       if (got.$1 != null && !got.$3) _group(got.$1!, ask);
       if (got.$1 != null) _loadStyles(got.$1!, ask);
     } catch (_) {
@@ -165,7 +211,10 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
       _inStyle = const [];
       _note = style.isEmpty ? '' : 'Looking up $style…';
     });
-    if (style.isEmpty) return;
+    if (style.isEmpty) {
+      _checkYears();
+      return;
+    }
     final ask = _ask;
     final centre = ArtistMap.key(_centre);
     final names = [for (final n in await artistsTagged(style)) if (ArtistMap.key(n) != centre) n].take(24).toList();
@@ -174,6 +223,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
       _inStyle = names;
       _note = names.isEmpty ? 'Nobody found for $style.' : '';
     });
+    _checkYears();
   }
 
   @override
@@ -206,6 +256,19 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
               IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: () => _go(_name.text)),
             ]),
           ),
+          if (_centre.isNotEmpty && !_picking)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: DropdownButtonFormField<int>(
+                value: _year.value,
+                decoration: const InputDecoration(labelText: 'Released in', border: OutlineInputBorder(), isDense: true),
+                items: [
+                  const DropdownMenuItem(value: 0, child: Text('Any year')),
+                  for (var y = DateTime.now().year; y >= 1960; y--) DropdownMenuItem(value: y, child: Text('$y')),
+                ],
+                onChanged: (v) => _pickYear(v ?? 0),
+              ),
+            ),
           if (_note.isNotEmpty) Padding(padding: const EdgeInsets.all(12), child: Text(_note, style: TextStyle(color: t.muted))),
           if (_centre.isNotEmpty && !_picking)
             Padding(
@@ -247,7 +310,10 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
                       ? _tracks()
                       : (_shown.isEmpty
                           ? Center(
-                              child: Text(_style.isEmpty ? 'No similar artists found for $_centre yet.\nTheir own music is under Tracks.' : '',
+                              child: Text(
+                                  _year.value != 0
+                                      ? (_checkingYears ? 'Checking who released in ${_year.value}…' : 'Nobody here released in ${_year.value}.')
+                                      : (_style.isEmpty ? 'No similar artists found for $_centre yet.\nTheir own music is under Tracks.' : ''),
                                   textAlign: TextAlign.center, style: TextStyle(color: t.muted)))
                           : LayoutBuilder(builder: (context, c) => _map(context, c.biggest))))),
           if (_centre.isNotEmpty && !_picking)
@@ -277,11 +343,11 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
           return Center(child: Text('Finding tracks by $_centre…', style: TextStyle(color: t.muted)));
         }
         final songs = got.data ?? const <(String, String)>[];
-        if (songs.isEmpty) return Center(child: Text('No tracks found for $_centre.', style: TextStyle(color: t.muted)));
+        if (songs.isEmpty) return Center(child: Text('No tracks found for $_centre${_year.value == 0 ? '' : ' in ${_year.value}'}.', style: TextStyle(color: t.muted)));
         return ListView(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text('$_centre on Deezer: 30-second previews', style: const TextStyle(fontWeight: FontWeight.w700)),
+            child: Text('$_centre on Deezer${_year.value == 0 ? '' : ', ${_year.value}'}: 30-second previews', style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),

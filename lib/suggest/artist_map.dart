@@ -215,6 +215,28 @@ class ArtistMap {
             if (i < l.length) l[i],
       ];
 
+  /// The year of a "1994-05-02" release date, or 0.
+  static int yearOf(String date) => date.length < 4 ? 0 : (int.tryParse(date.substring(0, 4)) ?? 0);
+
+  /// The years [name] released music. Asked at most once a week.
+  static Future<Set<int>> years(String name) async {
+    final cacheKey = 'artist_years1|${name.trim().toLowerCase()}';
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final hit = jsonDecode(prefs.getString(cacheKey) ?? '') as Map;
+      if (DateTime.now().millisecondsSinceEpoch - (hit['at'] as num) < const Duration(days: 7).inMilliseconds) {
+        return (hit['v'] as List).cast<int>().toSet();
+      }
+    } catch (_) {}
+    final artist = (await find(name)).artist;
+    final out = <int>{
+      if (artist != null)
+        for (final a in await _list('/artist/${artist['id']}/albums', {'limit': '100'})) yearOf('${a['release_date']}'),
+    }..remove(0);
+    await prefs.setString(cacheKey, jsonEncode({'at': DateTime.now().millisecondsSinceEpoch, 'v': out.toList()}));
+    return out;
+  }
+
   /// Where each of [count] names would like to be, from -1 to 1 each way, with
   /// number 0 in the middle. Linked names are drawn together and the rest
   /// push apart, so alike artists form groups.
@@ -258,19 +280,21 @@ class ArtistMap {
   /// The artist's tracks on Deezer, their own releases first (newest first)
   /// and then ones they appear on, as (title, preview link). Not cached: the
   /// links expire.
-  static Future<List<(String, String)>> songs(String name) async {
+  static Future<List<(String, String)>> songs(String name, {int year = 0}) async {
     final artist = (await find(name)).artist;
     if (artist == null) return const [];
     final albums = [...await _list('/artist/${artist['id']}/albums', {'limit': '100'})]
       ..sort((a, b) => '${b['release_date']}'.compareTo('${a['release_date']}'));
     final out = <String, String>{};
-    for (final a in albums.take(20)) {
+    final wanted = year == 0 ? albums : [for (final a in albums) if (yearOf('${a['release_date']}') == year) a];
+    for (final a in wanted.take(20)) {
       for (final t in await _list('/album/${a['id']}/tracks', {'limit': '50'})) {
         out.putIfAbsent('${t['title']}', () => '${t['preview'] ?? ''}');
       }
     }
     final want = key('${artist['name']}');
-    for (final t in await _list('/search', {'q': 'artist:"${'${artist['name']}'.replaceAll('"', '')}"', 'limit': '100'})) {
+    // The search has no dates, so it only adds to "any year".
+    for (final t in year != 0 ? const <Map>[] : await _list('/search', {'q': 'artist:"${'${artist['name']}'.replaceAll('"', '')}"', 'limit': '100'})) {
       if (key('${(t['artist'] as Map?)?['name']}') == want) out.putIfAbsent('${t['title']}', () => '${t['preview'] ?? ''}');
     }
     return [for (final e in out.entries) (e.key, e.value)];

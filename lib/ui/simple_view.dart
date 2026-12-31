@@ -1719,7 +1719,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           decoration: const InputDecoration(labelText: 'Year they played it', border: OutlineInputBorder(), isDense: true),
           items: [
             const DropdownMenuItem(value: 0, child: Text('Any year')),
-            for (var y = DateTime.now().year; y >= 1988; y--) DropdownMenuItem(value: y, child: Text('$y')),
+            for (var y = DateTime.now().year; y >= 1960; y--) DropdownMenuItem(value: y, child: Text('$y')),
           ],
           onChanged: (v) => _djYear.value = v ?? 0,
         ),
@@ -1909,6 +1909,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     AppMode.hold(); // stays upright while typing
     final chosen = await Navigator.of(context).push(MaterialPageRoute<String>(builder: (_) => ArtistMapPage(
               start: _djName.text.trim(),
+              year: _djYear,
               genres: [for (final i in _vibeOrder) (_vibes[i].label, _vibes[i].genres)],
               genre: _picked.isEmpty ? '' : _vibes[_picked.first].label,
             )));
