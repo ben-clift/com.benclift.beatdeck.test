@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sidedeck/state/starred.dart';
+import 'package:sidedeck/suggest/artist_counts.dart';
 import 'package:sidedeck/suggest/artist_map.dart';
 import 'package:sidedeck/suggest/dj_lists.dart';
 import 'package:sidedeck/theme/theme_settings.dart';
@@ -39,11 +41,23 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
   Future<List<(String, String)>>? _songs;
   String _playing = ''; // the preview link that is sounding
   static const _player = MethodChannel('beatdeck/preview');
+  final _counts = ArtistCounts();
+  late final Future<void> _ready = Future.wait([_counts.load(), Starred.instance.load()]);
+
+  /// "3" is how often you chose them, "★2" how many of their tracks you starred.
+  String _label(String name) {
+    final picks = _counts.of(name);
+    final stars = Starred.instance.items.where((t) => t.artist.toLowerCase() == name.toLowerCase()).length;
+    return [name, if (picks > 0) '$picks', if (stars > 0) '★$stars'].join('  ');
+  }
 
   @override
   void initState() {
     super.initState();
-    if (widget.start.isNotEmpty) _go(widget.start);
+    _ready.then((_) {
+      if (mounted) setState(() {});
+    });
+    if (widget.start.isNotEmpty) _go(widget.start, chosen: false);
   }
 
   @override
@@ -81,7 +95,8 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     });
   }
 
-  Future<void> _go(String name, {bool back = false}) async {
+  /// [chosen] is false when it was not your pick: opening, or going back.
+  Future<void> _go(String name, {bool back = false, bool chosen = true}) async {
     if (name.trim().isEmpty) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final ask = ++_ask;
@@ -89,6 +104,11 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     try {
       final got = await ArtistMap.near(name);
       if (!mounted || ask != _ask) return;
+      if (chosen && !back && got.$1 != null) {
+        await _ready;
+        await _counts.add(got.$1!);
+        if (!mounted || ask != _ask) return;
+      }
       _stop();
       setState(() {
         _others = got.$1 == null ? got.$2 : const [];
@@ -241,13 +261,17 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     final subs = widget.genres.firstWhere((g) => g.$1 == _genre).$2;
     final main = djLists[_genre] ?? const <String>[];
     Widget chips(List<String> names) => Wrap(spacing: 8, runSpacing: 4, children: [
-          for (final n in names) ActionChip(label: Text(n), onPressed: () => _go(n)),
+          for (final n in names) ActionChip(label: Text(_label(n)), onPressed: () => _go(n)),
         ]);
     Widget head(String text) => Padding(
         padding: const EdgeInsets.only(top: 14, bottom: 6), child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700)));
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
+        if (_counts.top().isNotEmpty) ...[
+          head('Your favourites (times chosen)'),
+          chips([for (final p in _counts.top()) p.$1]),
+        ],
         DropdownButton<String>(
           isExpanded: true,
           value: _genre,
@@ -304,7 +328,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     final sizes = [
       for (var i = 0; i < names.length; i++)
         () {
-          final p = TextPainter(text: TextSpan(text: names[i], style: style(i)), textDirection: TextDirection.ltr, textScaler: scale, maxLines: 1)
+          final p = TextPainter(text: TextSpan(text: _label(names[i]), style: style(i)), textDirection: TextDirection.ltr, textScaler: scale, maxLines: 1)
             ..layout(maxWidth: area.width - 24);
           final s = Size(p.width + 14, p.height + 10);
           p.dispose();
@@ -327,7 +351,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
             rect: spots[i]!,
             child: InkWell(
               onTap: i == 0 ? null : () => _go(names[i]),
-              child: Center(child: Text(names[i], style: style(i), maxLines: 1, overflow: TextOverflow.ellipsis)),
+              child: Center(child: Text(_label(names[i]), style: style(i), maxLines: 1, overflow: TextOverflow.ellipsis)),
             ),
           ),
     ]);
