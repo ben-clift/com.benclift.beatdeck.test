@@ -81,6 +81,8 @@ class _FxLabViewState extends State<FxLabView> {
               for (var row = 0; row < 2; row++)
                 Row(children: [for (final b in _beats.skip(row * 3).take(3)) Expanded(child: _key(b.$2, (dj.fxBeats - b.$1).abs() < 0.01, _teal, () => dj.setFx(beats: b.$1)))]),
               const SizedBox(height: 6),
+              // Picks effects for each mix by itself; your own pads come first.
+              _key('AUTO DJ FX', dj.autoFxOn, _amber, () => dj.setAutoFx(!dj.autoFxOn)),
               _key('ALL OFF', false, _hot, dj.fxLabClear),
             ]),
           ),

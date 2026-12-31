@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sidedeck/engine/analysis_cache.dart';
 import 'package:sidedeck/automix/set_flow.dart';
 import 'package:sidedeck/automix/genre_family.dart';
+import 'package:sidedeck/automix/auto_fx.dart';
 import 'package:sidedeck/automix/transition_style.dart';
 import 'package:sidedeck/engine/mix_data.dart';
 import 'package:sidedeck/state/avoids.dart';
@@ -2121,6 +2122,7 @@ class DjController extends ChangeNotifier {
   // into the drop, a brake when you skip. Only on one deck at a time, and
   // never on a deck where you have an effect on yourself.
   bool autoFxOn = true;
+  bool _afxClash = false; // the two tracks in this mix fight each other
 
   /// Shift a clashing incoming track up or down a semitone or two so its key
   /// fits the one playing (needs key lock, which the shift turns on).
@@ -2211,21 +2213,8 @@ class DjController extends ChangeNotifier {
       _afxSet(cur, t < 0.85 ? 512 : 0, 0.8);
       return;
     }
-    final fast = bpm >= 150;
-    if (kind == TransitionKind.smooth && _fadeLen >= 16 && !fast) {
-      // Long house-style blend: the leaving track rolls its lows off.
-      if (t < 0.5) {
-        _afxSet(cur, 0, 0.0);
-      } else {
-        _afxSet(cur, 256, ((t - 0.5) * 2 * 0.6).clamp(0.0, 0.6).toDouble());
-      }
-    } else if (t >= 0.72 && t < 0.98) {
-      // Quick swap: echo the last bit of the old track out (dub echo, or a
-      // short echo on fast tracks), then it falls away under the new one.
-      _afxSet(cur, fast ? 1 : 1024, 0.45);
-    } else {
-      _afxSet(cur, 0, 0.0);
-    }
+    final (bits, amt) = autoFxMove(kind: kind, bpm: bpm, seconds: _fadeLen, clash: _afxClash, t: t);
+    _afxSet(cur, bits, amt);
   }
 
   void _afxClearAll() {
@@ -3165,6 +3154,7 @@ class DjController extends ChangeNotifier {
           DebugLog.add('automix', 'auto key: next track shifted ${fix > 0 ? '+' : ''}$fix semitone to fit ${ko.code}');
         }
       }
+      _afxClash = tempoClash || (ko != null && ki != null && inc.keyShift == 0 && keyMatch(ko, ki).score < 40);
       if (ko != null && ki != null && _fadeLen > 12 && keyMatch(ko, ki).score < 40) {
         _fadeLen = 12; // clashing keys: keep the overlap short
         DebugLog.add('automix', 'keys clash: blend kept to 12 s');

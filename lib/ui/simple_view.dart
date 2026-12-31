@@ -4705,7 +4705,7 @@ class _MixBoxState extends State<_MixBox> {
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Auto FX', style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: const Text('Add effects to the transitions by itself'),
+        subtitle: const Text('Smart DJ effects on each mix: filter, echo, reverb, roll'),
         value: dj.autoFxOn,
         onChanged: (v) => setState(() => dj.setAutoFx(v)),
       ),
