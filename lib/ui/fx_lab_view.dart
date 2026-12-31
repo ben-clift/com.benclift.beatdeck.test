@@ -125,7 +125,9 @@ class _FxLabViewState extends State<FxLabView> {
   /// brake is only ever held.
   Widget _pad(int fx, Color colour) {
     final dj = widget.dj;
-    final on = dj.fxLabOn(fx);
+    final mine = dj.fxLabOn(fx);
+    final auto = !mine && dj.fxAutoOn(fx);
+    final on = mine || auto;
     final holdOnly = DjController.fxNames[fx] == 'BRAKE';
     void release({bool cancelled = false}) {
       final d = _down.remove(fx);
@@ -136,7 +138,7 @@ class _FxLabViewState extends State<FxLabView> {
 
     return Listener(
       onPointerDown: (_) {
-        _down[fx] = (on, DateTime.now());
+        _down[fx] = (mine, DateTime.now());
         dj.fxLabSet(fx, true);
       },
       onPointerUp: (_) => release(),
@@ -158,6 +160,7 @@ class _FxLabViewState extends State<FxLabView> {
           const SizedBox(height: 6),
           Text(DjController.fxNames[fx],
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.5, color: on ? Colors.black : _silver)),
+          if (auto) const Text('AUTO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 2, color: Colors.black87)),
         ]),
       ),
     );
@@ -181,7 +184,8 @@ class _FxLabViewState extends State<FxLabView> {
 
   Widget _filterSweep() {
     final dj = widget.dj;
-    final v = dj.fxLabFilter;
+    // Your own setting, else wherever the mix has moved the filter.
+    final v = dj.fxLabFilter != 0 ? dj.fxLabFilter : dj.autoFilter.clamp(-1.0, 1.0).toDouble();
     return Row(children: [
       const Text('LOW PASS', style: TextStyle(fontSize: 10, letterSpacing: 2, color: _teal)),
       Expanded(

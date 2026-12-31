@@ -2192,6 +2192,17 @@ class DjController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// True while Auto FX is using this effect, so its pad can light up.
+  bool fxAutoOn(int fx) {
+    for (var i = 0; i < deckCount; i++) {
+      if (deckFxOn[i].isEmpty && _afxBits[i] & (1 << fx) != 0) return true;
+    }
+    return false;
+  }
+
+  /// Where the mix has the filter just now (-1 low pass to 1 high pass).
+  double autoFilter = 0;
+
   void _afxSet(int i, int bits, double amt) {
     if (!autoFxOn) bits = 0;
     if (deckFxOn[i].isNotEmpty && bits != 0) return; // yours wins
@@ -2200,6 +2211,7 @@ class DjController extends ChangeNotifier {
     _afxBits[i] = bits;
     _afxAmt[i] = amt;
     _applyDeckFx(i);
+    if (was != bits) notifyListeners();
     if (was != 0 && bits == 0) DebugLog.add('fx', 'auto FX off on deck ${i + 1}');
     if (was == 0 && bits != 0) DebugLog.add('fx', 'auto FX on deck ${i + 1}: mask $bits at ${amt.toStringAsFixed(2)}');
   }
@@ -3415,6 +3427,7 @@ class DjController extends ChangeNotifier {
     if (fIn != 0 || fOut != 0 || t > 0) {
       if (!_filterHand[other]) _engine.setFilter(other, fIn != 0 ? fIn : deck(other).filter);
       if (!_filterHand[cur]) _engine.setFilter(cur, fOut != 0 ? fOut : deck(cur).filter);
+      autoFilter = fOut != 0 && !_filterHand[cur] ? fOut : (_filterHand[other] ? 0 : fIn);
     }
   }
 
@@ -3480,6 +3493,7 @@ class DjController extends ChangeNotifier {
       h.fillRange(0, 3, false);
     }
     _filterHand.fillRange(0, 2, false);
+    autoFilter = 0;
     notifyListeners();
     _engine.setFilter(other, deck(other).filter);
     _engine.setFilter(cur, deck(cur).filter);
