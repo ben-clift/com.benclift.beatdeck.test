@@ -40,6 +40,7 @@ const requestMoods = <String, String>{
   'More banging': 'banging',
   'Heavier': 'heavy',
   'Lighter': 'light',
+  'No 4/4': 'broken beat',
   'Harder': 'hard',
   'Deeper': 'deep',
   'More floating': 'atmospheric',

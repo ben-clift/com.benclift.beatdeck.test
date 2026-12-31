@@ -2026,13 +2026,19 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       genre = d.path == null ? '' : (widget.dj.genreOf?.call(d.path!) ?? '');
       final heard = bpm != null ? (bpm.start + bpm.end) / 2 : (d.bpm > 1 ? d.bpm * d.rate : 125.0);
       if (genre.isEmpty) genre = genreForBpm(heard);
+      // No steady four-on-the-floor: don't stay with a genre that has one.
+      if (moods.contains('No 4/4')) genre = 'breakbeat';
     }
     final words = [for (final m in moods) if (requestMoods[m]!.isNotEmpty) requestMoods[m]!];
     final what = '${[...moods.map((m) => m.toLowerCase()), genre].join(', ')}${bpm == null ? '' : ' at ${bpm.start.round()} to ${bpm.end.round()} BPM'}';
     FocusManager.instance.primaryFocus?.unfocus();
-    if (g.isNotEmpty && widget.dj.automixOn) _carryOnIn(genre);
+    // A tag cannot say whether a house or techno track breaks from 4/4, so
+    // with "No 4/4" only broken-beat genres come from your library.
+    const broken = ['breakbeat', 'breaks', 'jungle', 'drum and bass', 'uk garage', '2-step', 'dubstep', 'grime', 'hip hop', 'trip hop', 'electro', 'big beat'];
+    final fourOk = !moods.contains('No 4/4') || broken.contains(genre.toLowerCase());
+    if (fourOk && g.isNotEmpty && widget.dj.automixOn) _carryOnIn(genre);
     // Your own music first: nothing to wait for, and it works without Soulseek.
-    if (_playOwned(genre, bpm)) return;
+    if (fourOk && _playOwned(genre, bpm)) return;
     _toast('Looking for $what. It plays next when it arrives.');
     try {
       // All the words together first; if no list matches, one fewer each time.
