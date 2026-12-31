@@ -1405,6 +1405,30 @@ class DjController extends ChangeNotifier {
     _hidden.remove(path);
   }
 
+  /// A track you asked for that is already on the phone: it plays next, even
+  /// if it played earlier.
+  void automixPlayNextOwned(String path) {
+    if (!automixOn || _plist != null) return;
+    final k = _trackKey(path);
+    _automixPlayed.remove(k);
+    _recentPlayed.remove(k);
+    automixAllow(path);
+    for (var i = _automixQueue.length - 1; i > _automixIndex; i--) {
+      if (_trackKey(_automixQueue[i]) == k) _automixQueue.removeAt(i);
+    }
+    _automixQueue.add(path);
+    _playNextArmed = false;
+    _forcePath = path;
+    _upNext = path;
+    _rejected.remove(path);
+    _fresh.add(path);
+    if (!_automixFading) {
+      _mixNow = true;
+      _automixPreloaded = false;
+    }
+    notifyListeners();
+  }
+
   /// Plays any library track now (even one played earlier), mixing it in.
   String? automixPlayTrack(String path) {
     if (!automixOn) return 'Start a set first.';

@@ -36,6 +36,7 @@ import 'package:sidedeck/ui/remix_finder_page.dart';
 import 'package:sidedeck/ui/storage_cleanup_page.dart';
 import 'package:sidedeck/state/dislikes.dart';
 import 'package:sidedeck/state/ratings.dart';
+import 'package:sidedeck/suggest/owned_picks.dart';
 import 'package:sidedeck/suggest/harmony.dart';
 import 'package:sidedeck/state/screen_brightness.dart';
 import 'package:sidedeck/state/playlist_store.dart';
@@ -1898,6 +1899,39 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   }
 
   /// No artist or track: any one track of the genre or place, near the tempo.
+  /// Plays a library track of [genre] next, if there is one. Ones not heard in
+  /// the last day come first, then ones near [bpm].
+  bool _playOwned(String genre, double? bpm) {
+    final dj = widget.dj;
+    if (!dj.automixOn) return false;
+    final playing = dj.deck(dj.automixPlayingDeck.clamp(0, 1)).path;
+    var pool = [
+      for (final t in widget.library.tracks)
+        if (t.path != playing &&
+            File(t.path).existsSync() &&
+            !Dislikes.instance.hasPath(t.path) &&
+            ownedFits(genre,
+                tag: dj.genreOf?.call(t.path) ?? t.genre,
+                artist: t.artist,
+                fileName: t.path.split(RegExp(r'[\\/]')).last))
+          t,
+    ];
+    if (pool.isEmpty) return false;
+    final fresh = [for (final t in pool) if (!dj.playedRecently(t.path)) t];
+    if (fresh.isNotEmpty) pool = fresh;
+    if (bpm != null) {
+      // Half and double time count as the same speed.
+      bool near(double b) => [b, b * 2, b / 2].any((x) => (x - bpm).abs() <= bpm * 0.06);
+      final close = [for (final t in pool) if (t.bpm != null && near(t.bpm!)) t];
+      if (close.isNotEmpty) pool = close;
+    }
+    final pick = pool[math.Random().nextInt(pool.length)];
+    DebugLog.add('simple', 'request for $genre: playing from your library: ${_nameOf(pick.path).title}');
+    dj.automixPlayNextOwned(pick.path);
+    _toast('Playing ${_nameOf(pick.path).title} next, from your library.');
+    return true;
+  }
+
   Future<void> _requestByStyle() async {
     final g = requestQuery(_reqGenre.text);
     final bpm = _reqBpm.value;
@@ -1917,6 +1951,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     final words = [for (final m in moods) if (requestMoods[m]!.isNotEmpty) requestMoods[m]!];
     final what = '${[...moods.map((m) => m.toLowerCase()), genre].join(', ')}${bpm == null ? '' : ' at about ${bpm.round()} BPM'}';
     FocusManager.instance.primaryFocus?.unfocus();
+    // Your own music first: nothing to wait for, and it works without Soulseek.
+    if (_playOwned(genre, bpm)) return;
     _toast('Looking for $what. It plays next when it arrives.');
     try {
       // All the words together first; if no list matches, one fewer each time.
