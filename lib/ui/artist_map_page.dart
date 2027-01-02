@@ -17,7 +17,10 @@ import 'package:sidedeck/ui/year_range.dart';
 /// Type an artist and see who is near them. Tap a name to move there; the
 /// button closes the page and returns the name in the middle.
 class ArtistMapPage extends StatefulWidget {
-  const ArtistMapPage({super.key, this.start = '', this.genres = const [], this.genre = '', this.year, this.library, this.embedded = false, this.onChosen, this.onCentre, this.onExpand});
+  const ArtistMapPage({super.key, this.start = '', this.genres = const [], this.genre = '', this.year, this.library, this.embedded = false, this.onChosen, this.onCentre, this.onExpand, this.onGenre});
+
+  /// A genre chosen on the Genre tab, by its name.
+  final ValueChanged<String>? onGenre;
 
   /// Opens the front page's map over the whole screen, at the artist shown.
   final ValueChanged<String>? onExpand;
@@ -494,11 +497,14 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
           isExpanded: true,
           value: _genre,
           items: [for (final g in widget.genres) DropdownMenuItem(value: g.$1, child: Text(g.$1))],
-          onChanged: (v) => setState(() {
-            _genre = v!;
-            _sub = '';
-            _tagged = null;
-          }),
+          onChanged: (v) {
+            setState(() {
+              _genre = v!;
+              _sub = '';
+              _tagged = null;
+            });
+            widget.onGenre?.call(v!);
+          },
         ),
         DropdownButton<String>(
           isExpanded: true,

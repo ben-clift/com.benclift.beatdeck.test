@@ -1916,6 +1916,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     final chosen = await Navigator.of(context).push(MaterialPageRoute<String>(builder: (_) => ArtistMapPage(
               start: at ?? _djName.text.trim(),
               onCentre: (name) => _mapCentre = name,
+              onGenre: _chooseGenre,
               year: _djYear,
               library: widget.library,
               genres: [for (final i in _vibeOrder) (_vibes[i].label, _vibes[i].genres)],
@@ -1926,6 +1927,41 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     setState(() => _mapTurn++);
     if (chosen == null) return;
     await _playLike(chosen);
+  }
+
+  /// A genre picked on the map is what Start plays too.
+  void _chooseGenre(String label) {
+    final i = _vibes.indexWhere((v) => v.label == label);
+    if (i < 0) return;
+    setState(() {
+      _picked
+        ..clear()
+        ..add(i);
+      _anyStyle = false;
+    });
+    AutoFetch.instance.leaveDj();
+    _toast('Start will now play $label.');
+  }
+
+  /// The picked genres that have nothing at the BPM you set (counting half and
+  /// double time). Empty when all is well.
+  List<String> _bpmClash() {
+    if (_bpmAny || _anyStyle) return const [];
+    final out = <String>[];
+    for (final i in _picked) {
+      var fits = false, known = false;
+      for (final grp in genreGroups) {
+        for (final g in grp.$2) {
+          if (!_vibes[i].genres.contains(g.name)) continue;
+          known = true;
+          for (final k in const [0.5, 1.0, 2.0]) {
+            if (g.max * k >= _bpm.start && g.min * k <= _bpm.end) fits = true;
+          }
+        }
+      }
+      if (known && !fits) out.add(_vibes[i].label);
+    }
+    return out;
   }
 
   Future<void> _playLike(String chosen) async {
@@ -3900,6 +3936,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       onChosen: _playLike,
       onCentre: (name) => _mapCentre = name,
       onExpand: (name) => _artistMap(at: name),
+      onGenre: _chooseGenre,
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
@@ -3999,6 +4036,23 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                 ),
         ),
         _group('PLAY'),
+        if (_bpmClash().isNotEmpty)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+            decoration: BoxDecoration(
+              color: SideDeckTheme.accentB.withValues(alpha: .16),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: SideDeckTheme.accentB),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: Text('No ${_bpmClash().join(' or ')} at ${_bpm.start.round()} to ${_bpm.end.round()} BPM.',
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              ),
+              TextButton(onPressed: _starting ? null : () => setState(() => _bpmAny = true), child: const Text('Any BPM')),
+            ]),
+          ),
         Container(
           margin: const EdgeInsets.only(bottom: 10),
           decoration: ThemeSettings.instance.box(size: 50),

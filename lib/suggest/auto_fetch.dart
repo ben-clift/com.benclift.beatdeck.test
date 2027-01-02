@@ -878,7 +878,8 @@ class AutoFetch extends ChangeNotifier {
     await _runSource(
       label: '$g${bpm > 1 ? ', ${bpm.round()} BPM' : ''}, Hardwax then Traxsource',
       more: (tried) async {
-        if (!hwDone && useHardwax) {
+        // Only families the shop sorts; anything else would be a mixed bag.
+        if (!hwDone && useHardwax && slug != 'this-week') {
           hwDone = true;
           try {
             final hw = await Hardwax.fetch(slug, skip: tried);
@@ -1051,7 +1052,7 @@ class AutoFetch extends ChangeNotifier {
         DebugLog.add('fetch', 'Traxsource list not available: $e');
       }
     }
-    if (useHardwax && !bands) {
+    if (useHardwax && !bands && _hardwaxSlug(g) != 'this-week') {
       try {
         hw = [...await Hardwax.fetch(_hardwaxSlug(g))];
       } catch (e) {
@@ -1059,7 +1060,8 @@ class AutoFetch extends ChangeNotifier {
       }
     }
     var ra = <Suggestion>[];
-    if (useRa && !bands) {
+    // RA's list says nothing about genre, so only house and techno take from it.
+    if (useRa && !bands && takesRa(g)) {
       try {
         ra = [...await RaSource.all()];
       } catch (e) {
@@ -1112,6 +1114,8 @@ class AutoFetch extends ChangeNotifier {
     tx.shuffle();
     hw.shuffle();
     if (exact) {
+      // The genre you chose: nothing from a neighbouring family.
+      tx = [for (final x in tx) if (genreFamily(x.reason) == null || genreFamily(x.reason) == genreFamily(g)) x];
       // The genre you chose: Traxsource genres sharing the most words with it
       // come first ("funky tech house" prefers "Tech House" and "Funky House").
       final words = RegExp(r'[a-z]{3,}').allMatches(g.toLowerCase()).map((m) => m.group(0)!).toSet();
@@ -1371,6 +1375,12 @@ class AutoFetch extends ChangeNotifier {
   }
 
   /// The Hardwax tag page that fits a genre name.
+  /// True when a list with no genres in it is still likely to suit [genre].
+  static bool takesRa(String genre) {
+    final g = genre.toLowerCase();
+    return g.contains('house') || g.contains('techno') || g.contains('minimal');
+  }
+
   static String _hardwaxSlug(String genre) {
     switch (genreFamily(genre)) {
       case 'house':
