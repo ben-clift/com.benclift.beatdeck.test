@@ -5,6 +5,7 @@ import 'package:sidedeck/state/library_controller.dart';
 import 'package:sidedeck/state/starred.dart';
 import 'package:sidedeck/suggest/artist_counts.dart';
 import 'package:sidedeck/suggest/artist_map.dart';
+import 'package:sidedeck/suggest/discogs_artist.dart';
 import 'package:sidedeck/suggest/dj_lists.dart';
 import 'package:sidedeck/theme/theme_settings.dart';
 import 'package:sidedeck/ui/artist_page.dart';
@@ -92,6 +93,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
       _year.value = year;
       _playing = '';
       _songs = _theirs ? ArtistMap.allTracks(_centre) : null;
+      if (_theirs) _loadDiscogs();
     });
     _checkYears();
   }
@@ -104,6 +106,26 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
   bool _picking = false; // showing the suggestions over a map
   bool _theirs = false; // showing the middle artist's own tracks
   Future<List<ArtistTrack>>? _songs;
+  // Discogs comes in after Deezer, which is much quicker.
+  DiscogsFound _discogs = (tracks: const [], labels: const []);
+  bool _hasDiscogs = true, _askingDiscogs = false;
+
+  Future<void> _loadDiscogs() async {
+    final who = _centre;
+    final ready = await DiscogsArtist.ready;
+    if (!mounted) return;
+    setState(() {
+      _hasDiscogs = ready;
+      _askingDiscogs = ready;
+    });
+    if (!ready) return;
+    final found = await DiscogsArtist.find(who);
+    if (!mounted || who != _centre) return;
+    setState(() {
+      _discogs = found;
+      _askingDiscogs = false;
+    });
+  }
   String _playing = ''; // the preview link that is sounding
   static const _player = MethodChannel('beatdeck/preview');
   final _counts = ArtistCounts();
@@ -153,7 +175,10 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     setState(() {
       _theirs = theirs;
       if (theirs) {
-        _songs ??= ArtistMap.allTracks(_centre);
+        if (_songs == null) {
+          _songs = ArtistMap.allTracks(_centre);
+          _loadDiscogs();
+        }
       } else {
         _playing = '';
       }
@@ -196,6 +221,8 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
         _playing = '';
         _theirs = false; // the map first; their tracks are the other tab
         _songs = null;
+        _discogs = (tracks: const [], labels: const []);
+        _askingDiscogs = false;
         _checkingYears = false;
       });
       _checkYears();
@@ -368,7 +395,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
           return Center(child: Text('Finding tracks by $_centre…', style: TextStyle(color: t.muted)));
         }
         final year = _year.value;
-        final all = got.data ?? const <ArtistTrack>[];
+        final all = DiscogsArtist.merge(got.data ?? const <ArtistTrack>[], _discogs.tracks);
         final songs = [for (final s in all) if (year == 0 || s.year == year) s];
         if (songs.isEmpty) return Center(child: Text('No tracks found for $_centre${year == 0 ? '' : ' in $year'}.', style: TextStyle(color: t.muted)));
         return ListView.builder(
@@ -383,14 +410,23 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
                       _stop();
                       setState(() => _playing = '');
                       Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => SetIdeasPage(artist: _centre, own: all, library: widget.library)));
+                          builder: (_) => SetIdeasPage(artist: _centre, own: all, labels: _discogs.labels, library: widget.library)));
                     },
                     icon: const Icon(Icons.auto_awesome),
                     label: const Text('Suggest a set'),
                   ),
                   const SizedBox(height: 8),
-                  Text('${songs.length} tracks on Deezer${year == 0 ? '' : ' from $year'}. Deezer sometimes mixes up artists with the same name.',
+                  Text('${songs.length} tracks${year == 0 ? '' : ' from $year'}${_discogs.tracks.isEmpty ? ' on Deezer' : ' on Deezer and Discogs'}.'
+                      '${_askingDiscogs ? ' Checking Discogs…' : ''} Artists with the same name can get mixed up.',
                       style: TextStyle(color: t.muted, fontSize: 13)),
+                  if (!_hasDiscogs)
+                    TextButton.icon(
+                      onPressed: () async {
+                        if (await askDiscogsToken(context)) _loadDiscogs();
+                      },
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add Discogs (free) for more tracks'),
+                    ),
                 ]),
               );
             }

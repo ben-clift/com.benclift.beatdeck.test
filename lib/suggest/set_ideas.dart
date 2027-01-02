@@ -98,7 +98,7 @@ class SetIdeas {
       } catch (_) {} // this one is left out
     }
 
-    final wanted = <(ArtistTrack, bool)>[for (final t in ([...own]..shuffle()).take(20)) (t, true)];
+    final wanted = <(ArtistTrack, bool)>[for (final t in ([for (final o in own) if (o.id > 0) o]..shuffle()).take(20)) (t, true)];
     for (final name in ([...near.$2.take(16)]..shuffle()).take(10)) {
       try {
         final found = (await ArtistMap.find(name)).artist;

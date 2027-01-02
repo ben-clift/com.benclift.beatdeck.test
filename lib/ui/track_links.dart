@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:sidedeck/state/library_controller.dart';
 import 'package:sidedeck/suggest/artist_map.dart';
 import 'package:sidedeck/suggest/auto_fetch.dart';
+import 'package:sidedeck/suggest/discover.dart';
 import 'package:sidedeck/suggest/suggest_service.dart';
 import 'package:sidedeck/theme/theme_settings.dart';
 
@@ -11,8 +12,9 @@ void _say(BuildContext context, String text) => ScaffoldMessenger.of(context).sh
 /// Where to hear the whole of a track.
 Future<void> showFullStream(BuildContext context, ArtistTrack t) async {
   final q = Uri.encodeComponent('${t.by} ${t.title}');
+  final home = t.page.contains('youtu') ? 'YouTube (listed on Discogs)' : (t.page.contains('discogs.com') ? 'Discogs' : 'Deezer');
   final sites = [
-    ('Deezer', t.page),
+    (home, t.page),
     ('SoundCloud', 'https://soundcloud.com/search/sounds?q=$q'),
     ('YouTube', 'https://www.youtube.com/results?search_query=$q'),
   ];
@@ -47,6 +49,29 @@ Future<void> showFullStream(BuildContext context, ArtistTrack t) async {
       ]),
     ),
   );
+}
+
+/// Asks for the free Discogs token; true when one was saved.
+Future<bool> askDiscogsToken(BuildContext context) async {
+  final c = TextEditingController(text: Discover.token);
+  final typed = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Add Discogs'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Free: sign in at discogs.com, open Settings, Developers, tap "Generate new token" and paste it here.'),
+        const SizedBox(height: 8),
+        TextField(controller: c, decoration: const InputDecoration(hintText: 'Paste token')),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Save')),
+      ],
+    ),
+  );
+  if (typed == null) return false;
+  await Discover.saveToken(typed);
+  return Discover.token.isNotEmpty;
 }
 
 /// A track with its preview, download and full-stream buttons.

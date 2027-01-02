@@ -13,10 +13,11 @@ import 'package:sidedeck/ui/track_links.dart';
 
 /// Suggests a set round [artist]: choose the type and length, as in Mixing.
 class SetIdeasPage extends StatefulWidget {
-  const SetIdeasPage({super.key, required this.artist, required this.own, this.library});
+  const SetIdeasPage({super.key, required this.artist, required this.own, this.labels = const [], this.library});
 
   final String artist;
   final List<ArtistTrack> own;
+  final List<String> labels; // the artist's labels on Discogs
   final LibraryController? library;
 
   @override
@@ -65,8 +66,8 @@ class _SetIdeasPageState extends State<SetIdeasPage> {
       final got = await (_gathered ??= SetIdeas.gather(widget.artist, widget.own));
       if (!mounted) return;
       setState(() {
-        _labels = got.labels;
-        _set = SetIdeas.pick(got.pool, got.labels, _arc, _minutes);
+        _labels = {...got.labels, for (final l in widget.labels) SetIdeas.labelKey(l)}..remove('');
+        _set = SetIdeas.pick(got.pool, _labels, _arc, _minutes);
         if (_set.isEmpty) _note = 'Not enough tracks found to make a set.';
       });
     } catch (_) {

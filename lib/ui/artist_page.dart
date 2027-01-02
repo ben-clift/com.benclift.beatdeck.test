@@ -9,6 +9,7 @@ import 'package:sidedeck/soulseek/slsk_setup.dart';
 import 'package:sidedeck/state/library_controller.dart';
 import 'package:sidedeck/suggest/artist_map.dart';
 import 'package:sidedeck/suggest/artist_sets.dart';
+import 'package:sidedeck/suggest/discogs_artist.dart';
 import 'package:sidedeck/theme/theme_settings.dart';
 import 'package:sidedeck/ui/track_links.dart';
 
@@ -30,6 +31,7 @@ class _ArtistPageState extends State<ArtistPage> {
   static const _player = MethodChannel('beatdeck/preview');
   static const _web = MethodChannel('sidedeck/audio');
   late final Future<List<_Track>> _tracks = ArtistMap.allTracks(widget.name);
+  List<_Track> _discogs = const []; // added when Discogs answers
   late final Future<List<DjSet>> _sets = ArtistSets.find(widget.name);
   String _playing = ''; // what is sounding: a link or a file
   String _title = ''; // of the set in the player bar
@@ -38,6 +40,14 @@ class _ArtistPageState extends State<ArtistPage> {
   Timer? _tick;
   final Map<String, double> _progress = {}; // downloads under way, 0 to 1
   final Map<String, String> _saved = {}; // download link -> file
+
+  @override
+  void initState() {
+    super.initState();
+    DiscogsArtist.find(widget.name).then((found) {
+      if (mounted) setState(() => _discogs = found.tracks);
+    });
+  }
 
   @override
   void dispose() {
@@ -185,7 +195,7 @@ class _ArtistPageState extends State<ArtistPage> {
       builder: (_, got) {
         if (got.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (got.hasError) return const Center(child: Text('Could not look that up. Check your internet.'));
-        final list = [for (final x in got.data!) if (ArtistSets.isRemix(x.title) == remixes) x];
+        final list = [for (final x in DiscogsArtist.merge(got.data!, _discogs)) if (ArtistSets.isRemix(x.title) == remixes) x];
         final cloud = 'https://soundcloud.com/search/sounds?q=${Uri.encodeQueryComponent('${widget.name}${remixes ? ' remix' : ''}')}';
         // One extra row at the top: the same search on SoundCloud.
         return ListView.builder(
