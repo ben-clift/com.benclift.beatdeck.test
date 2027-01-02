@@ -3713,7 +3713,35 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProjectorPage(dj: widget.dj)));
   }
 
+  bool _findOpen = false; // the "Find music" tools on the front page
+
+  /// The choices scroll; Start stays put underneath them.
   Widget _chooser() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(child: _choices()),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 60,
+        child: FilledButton.icon(
+          onPressed: _starting ? null : _start,
+          icon: const Icon(Ph.playArrow, size: 30),
+          label: Text(_starting ? 'Starting…' : (widget.dj.automixOn ? 'Restart with these' : 'Start'),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        ),
+      ),
+      if (_note.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text(_note, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFB8B3AA))),
+      ],
+      if (_starting) ...[
+        const Text('The first track can take a minute on a new phone. Keep the app open.',
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
+        TextButton(onPressed: _stop, child: const Text('Cancel')),
+      ],
+    ]);
+  }
+
+  Widget _choices() {
     return ListView(
       children: [
         if (widget.dj.automixOn) _miniPlayer(widget.dj),
@@ -3723,6 +3751,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           title: 'Library & playlists',
           summary: 'Your tracks and saved sets',
           open: false,
+          opens: false,
           onTap: _showLibrary,
         ),
         const SizedBox(height: 10),
@@ -3933,10 +3962,22 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           ),
         ]),
         ],
+        const SizedBox(height: 16),
+        _sectionLink(
+          title: 'Find music',
+          summary: 'DJs, artists, labels, TikTok',
+          open: _findOpen,
+          onTap: () => setState(() {
+            _findOpen = !_findOpen;
+            if (!_findOpen) _tiktokOpen = _makeOpen = _djOpen = _labelOpen = false;
+          }),
+        ),
+        if (_findOpen) ...[
         const SizedBox(height: 6),
         _sectionLink(
           title: 'Pick a DJ',
           summary: 'Every genre and sub-genre',
+          opens: false,
           open: false,
           onTap: _pickDj,
         ),
@@ -3944,6 +3985,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         _sectionLink(
           title: 'Artist map',
           summary: 'Who sounds like who',
+          opens: false,
           open: false,
           onTap: _artistMap,
         ),
@@ -3993,30 +4035,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           const SizedBox(height: 10),
           _labelBox(),
         ],
-        const SizedBox(height: 20),
-        SizedBox(
-          height: 64,
-          child: FilledButton.icon(
-            onPressed: _starting ? null : _start,
-            icon: const Icon(Ph.playArrow, size: 30),
-            label: Text(_starting ? 'Starting…' : (widget.dj.automixOn ? 'Restart with these' : 'Start'),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-          ),
-        ),
-        if (_note.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(_note, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFB8B3AA))),
         ],
-        if (_starting) ...[
-          const SizedBox(height: 12),
-          TextButton(onPressed: _stop, child: const Text('Cancel')),
-        ],
-        const SizedBox(height: 24),
-        const Text(
-          'The first track can take a minute on a new phone. Keep the app open.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8)),
-        ),
+        const SizedBox(height: 8),
       ],
     );
   }
