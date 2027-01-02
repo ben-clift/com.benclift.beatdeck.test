@@ -193,11 +193,21 @@ class _ArtistPageState extends State<ArtistPage> {
         if (got.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (got.hasError) return const Center(child: Text('Could not look that up. Check your internet.'));
         final list = [for (final x in got.data!) if (ArtistSets.isRemix(x.title) == remixes) x];
-        if (list.isEmpty) return Center(child: Text(remixes ? 'No remixes listed.' : 'No tracks listed.'));
+        final cloud = 'https://soundcloud.com/search/sounds?q=${Uri.encodeQueryComponent('${widget.name}${remixes ? ' remix' : ''}')}';
+        // One extra row at the top: the same search on SoundCloud.
         return ListView.builder(
-          itemCount: list.length,
+          itemCount: list.length + 1,
           itemBuilder: (_, i) {
-            final x = list[i];
+            if (i == 0) {
+              return ListTile(
+                dense: true,
+                leading: const Icon(Icons.cloud),
+                title: Text(list.isNotEmpty ? 'Search SoundCloud' : '${remixes ? 'No remixes' : 'No tracks'} listed. Search SoundCloud'),
+                onTap: () => _openWeb(cloud),
+                onLongPress: () => _copy(cloud),
+              );
+            }
+            final x = list[i - 1];
             return ListTile(
               dense: true,
               leading: IconButton(
@@ -233,13 +243,16 @@ class _ArtistPageState extends State<ArtistPage> {
             const Padding(padding: EdgeInsets.all(16), child: Text('No sets found to play here. Try these sites:')),
           for (final s in sets)
             ListTile(
-              leading: IconButton(
-                icon: Icon(_playing == (_saved[s.download] ?? s.stream) ? Icons.stop_circle : Icons.play_circle),
-                color: t.accentA,
-                onPressed: () => _play(_saved[s.download] ?? s.stream, title: s.title),
-              ),
+              leading: s.stream.isEmpty
+                  ? const Icon(Icons.public)
+                  : IconButton(
+                      icon: Icon(_playing == (_saved[s.download] ?? s.stream) ? Icons.stop_circle : Icons.play_circle),
+                      color: t.accentA,
+                      onPressed: () => _play(_saved[s.download] ?? s.stream, title: s.title),
+                    ),
+              onTap: s.stream.isEmpty ? () => _openWeb(s.page) : null,
               title: Text(s.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text([s.source, s.by, if (s.seconds > 0) _time(s.seconds), if (s.download.isEmpty) 'stream only'].join('  ·  ')),
+              subtitle: Text([s.source, s.by, if (s.seconds > 0) _time(s.seconds), if (s.stream.isEmpty) 'opens on the site' else if (s.download.isEmpty) 'stream only'].join('  ·  ')),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (_progress.containsKey(s.download))
                   SizedBox(width: 24, height: 24, child: CircularProgressIndicator(value: _progress[s.download] == 0 ? null : _progress[s.download]))
