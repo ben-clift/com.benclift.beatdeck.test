@@ -241,6 +241,58 @@ class ArtistMap {
     return out;
   }
 
+  /// Up to six years spread over [from] to [to], both ends included.
+  static List<int> sampleYears(int from, int to) {
+    final n = math.min(6, to - from + 1);
+    return [for (var i = 0; i < n; i++) n == 1 ? from : from + ((to - from) * i / (n - 1)).round()];
+  }
+
+  /// The artists who turn up most in [genre] playlists of those years and
+  /// who also released something then. Saved for a week.
+  static Future<List<String>> topIn(String genre, int from, int to) async {
+    final cacheKey = 'genre_years1|${genre.toLowerCase()}|$from|$to';
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final hit = jsonDecode(prefs.getString(cacheKey) ?? '') as Map;
+      if (DateTime.now().millisecondsSinceEpoch - (hit['at'] as num) < const Duration(days: 7).inMilliseconds) {
+        return (hit['v'] as List).cast<String>();
+      }
+    } catch (_) {}
+    final counts = <String, int>{};
+    for (final year in sampleYears(from, to)) {
+      try {
+        for (final l in (await _list('/search/playlist', {'q': '$genre $year', 'limit': '4'})).take(4)) {
+          for (final t in await _list('/playlist/${l['id']}/tracks', {'limit': '100'})) {
+            final who = '${(t['artist'] as Map?)?['name'] ?? ''}';
+            if (who.isNotEmpty && who != 'Various Artists') counts[who] = (counts[who] ?? 0) + 1;
+          }
+        }
+      } catch (_) {} // the other years still count
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
+    final ranked = counts.keys.toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    final out = <String>[];
+    final ask = ranked.take(40).toList();
+    for (var i = 0; i < ask.length && out.length < 24; i += 4) {
+      final some = ask.skip(i).take(4).toList();
+      final ok = await Future.wait(some.map((n) async {
+        try {
+          return (await years(n)).any((y) => y >= from && y <= to);
+        } catch (_) {
+          return false;
+        }
+      }));
+      for (var j = 0; j < some.length; j++) {
+        if (ok[j]) out.add(some[j]);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    if (out.isNotEmpty) {
+      await prefs.setString(cacheKey, jsonEncode({'at': DateTime.now().millisecondsSinceEpoch, 'v': out}));
+    }
+    return out;
+  }
+
   /// Everything by or with [name] that Deezer lists: their releases, newest
   /// first, then tracks they appear on, including remixes.
   static Future<List<ArtistTrack>> allTracks(String name) async {

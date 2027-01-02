@@ -476,6 +476,22 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     );
   }
 
+  // The last "top artists of these years" lookup, so a redraw does not repeat it.
+  Future<List<String>>? _top;
+  String _topFor = '';
+
+  Future<List<String>> _topArtists() {
+    final years = _year.value;
+    // "2000s house" and "Reggae & dub" are searched as "house" and "reggae".
+    final word = _sub.isNotEmpty ? _sub : _genre.replaceFirst(RegExp(r'^\d+s '), '').split('&').first.trim().toLowerCase();
+    final want = '$word|$years';
+    if (want != _topFor) {
+      _topFor = want;
+      _top = ArtistMap.topIn(word, years.$1, years.$2);
+    }
+    return _top!;
+  }
+
   /// Artists for a genre or sub-genre, to start the map from.
   Widget _suggestions() {
     if (widget.genres.isEmpty) return const SizedBox.shrink();
@@ -518,21 +534,38 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
             _tagged = _sub.isEmpty ? null : artistsTagged(_sub);
           }),
         ),
-        if (_sub.isNotEmpty)
+        // With years chosen, the list is who was big then; otherwise the usual names.
+        if (_year.value != anyYears)
           FutureBuilder<List<String>>(
-            future: _tagged,
+            future: _topArtists(),
             builder: (_, got) {
-              final names = (got.data ?? const <String>[]).take(24).toList();
+              final names = got.data ?? const <String>[];
+              final what = '${_sub.isEmpty ? _genre : _sub}, ${yearsText(_year.value)}';
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 head(got.connectionState == ConnectionState.waiting
-                    ? 'Looking up $_sub…'
-                    : (names.isEmpty ? 'Nobody found tagged $_sub' : 'Known for $_sub')),
-                chips(names),
+                    ? 'Finding the top artists for $what…'
+                    : (names.isEmpty ? 'Nobody found for $what' : 'Top artists: $what')),
+                if (got.connectionState != ConnectionState.waiting) chips(names),
               ]);
             },
-          ),
-        head(_sub.isEmpty ? 'Tap an artist' : 'More from $_genre'),
-        chips(main),
+          )
+        else ...[
+          if (_sub.isNotEmpty)
+            FutureBuilder<List<String>>(
+              future: _tagged,
+              builder: (_, got) {
+                final names = (got.data ?? const <String>[]).take(24).toList();
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  head(got.connectionState == ConnectionState.waiting
+                      ? 'Looking up $_sub…'
+                      : (names.isEmpty ? 'Nobody found tagged $_sub' : 'Known for $_sub')),
+                  chips(names),
+                ]);
+              },
+            ),
+          head(_sub.isEmpty ? 'Tap an artist' : 'More from $_genre'),
+          chips(main),
+        ],
       ],
     );
   }
