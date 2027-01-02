@@ -8,6 +8,10 @@ import 'package:sidedeck/suggest/genres.dart';
 
 /// Artists like a given one (Deezer's "related artists"), and where to put
 /// their names so the closest sit nearest the middle.
+/// One track as Deezer lists it. [preview] is empty when there is no stream;
+/// [year] is 0 when Deezer gives no date.
+typedef ArtistTrack = ({int id, String title, String by, String preview, String page, int year});
+
 class ArtistMap {
   static Future<dynamic> _get(Uri url) async {
     final r = await http.get(url).timeout(const Duration(seconds: 15));
@@ -239,26 +243,28 @@ class ArtistMap {
 
   /// Everything by or with [name] that Deezer lists: their releases, newest
   /// first, then tracks they appear on, including remixes.
-  static Future<List<({String title, String by, String preview, String page})>> allTracks(String name) async {
+  static Future<List<ArtistTrack>> allTracks(String name) async {
     final artist = (await find(name)).artist;
     if (artist == null) return const [];
     final want = key('${artist['name']}');
-    final out = <String, ({String title, String by, String preview, String page})>{};
-    void add(Map t) {
+    final out = <String, ArtistTrack>{};
+    void add(Map t, [int year = 0]) {
       final by = '${(t['artist'] as Map?)?['name'] ?? artist['name']}';
       out.putIfAbsent(key('$by ${t['title']}'),
-          () => (title: '${t['title']}', by: by, preview: '${t['preview'] ?? ''}', page: 'https://www.deezer.com/track/${t['id']}'));
+          () => (id: (t['id'] as num?)?.toInt() ?? 0, title: '${t['title']}', by: by, preview: '${t['preview'] ?? ''}', page: 'https://www.deezer.com/track/${t['id']}', year: year));
     }
 
     final albums = [...await _list('/artist/${artist['id']}/albums', {'limit': '100'})]
       ..sort((a, b) => '${b['release_date']}'.compareTo('${a['release_date']}'));
     // A few at a time, to stay inside Deezer's request limit.
-    for (var i = 0; i < albums.length && i < 60; i += 5) {
+    for (var i = 0; i < albums.length && i < 100; i += 5) {
       await Future.wait([
         for (final a in albums.skip(i).take(5))
           () async {
             try {
-              (await _list('/album/${a['id']}/tracks', {'limit': '60'})).forEach(add);
+              for (final t in await _list('/album/${a['id']}/tracks', {'limit': '100'})) {
+                add(t, yearOf('${a['release_date']}'));
+              }
             } catch (_) {} // the other releases still list
           }(),
       ]);

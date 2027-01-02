@@ -9,11 +9,10 @@ import 'package:sidedeck/soulseek/slsk_setup.dart';
 import 'package:sidedeck/state/library_controller.dart';
 import 'package:sidedeck/suggest/artist_map.dart';
 import 'package:sidedeck/suggest/artist_sets.dart';
-import 'package:sidedeck/suggest/auto_fetch.dart';
-import 'package:sidedeck/suggest/suggest_service.dart';
 import 'package:sidedeck/theme/theme_settings.dart';
+import 'package:sidedeck/ui/track_links.dart';
 
-typedef _Track = ({String title, String by, String preview, String page});
+typedef _Track = ArtistTrack;
 
 /// One artist: every track and remix listed for them, and DJ sets to play,
 /// open or (where the uploader allows it) download.
@@ -113,12 +112,6 @@ class _ArtistPageState extends State<ArtistPage> {
     _say('Link copied.');
   }
 
-  /// Fetched the same way as the rest of your music.
-  void _getTrack(_Track t) {
-    AutoFetch.instance.enqueueTracks([Suggestion(t.by, t.title, 0, 'your request')], widget.library);
-    _say('Getting ${t.title}. It goes in your library when it arrives.');
-  }
-
   /// Sets are kept apart from your tracks, so Auto DJ never picks a two-hour
   /// file as its next track.
   Future<void> _getSet(DjSet s) async {
@@ -208,22 +201,7 @@ class _ArtistPageState extends State<ArtistPage> {
               );
             }
             final x = list[i - 1];
-            return ListTile(
-              dense: true,
-              leading: IconButton(
-                tooltip: '30-second preview',
-                icon: Icon(_playing == x.preview && x.preview.isNotEmpty ? Icons.stop_circle : Icons.play_circle),
-                color: t.accentA,
-                onPressed: x.preview.isEmpty ? null : () => _play(x.preview),
-              ),
-              title: Text(x.title),
-              subtitle: Text(x.by),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(tooltip: 'Download', icon: const Icon(Icons.download), onPressed: () => _getTrack(x)),
-                IconButton(tooltip: 'Open web link', icon: const Icon(Icons.open_in_new), onPressed: () => _openWeb(x.page)),
-              ]),
-              onLongPress: () => _copy(x.page),
-            );
+            return TrackRow(track: x, library: widget.library, playing: _playing == x.preview, onPlay: () => _play(x.preview));
           },
         );
       },

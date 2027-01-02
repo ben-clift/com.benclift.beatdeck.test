@@ -8,6 +8,8 @@ import 'package:sidedeck/suggest/artist_map.dart';
 import 'package:sidedeck/suggest/dj_lists.dart';
 import 'package:sidedeck/theme/theme_settings.dart';
 import 'package:sidedeck/ui/artist_page.dart';
+import 'package:sidedeck/ui/set_ideas_page.dart';
+import 'package:sidedeck/ui/track_links.dart';
 
 /// Type an artist and see who is near them. Tap a name to move there; the
 /// button closes the page and returns the name in the middle.
@@ -89,7 +91,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     setState(() {
       _year.value = year;
       _playing = '';
-      _songs = _theirs ? ArtistMap.songs(_centre, year: year) : null;
+      _songs = _theirs ? ArtistMap.allTracks(_centre) : null;
     });
     _checkYears();
   }
@@ -101,7 +103,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
   Future<List<String>>? _tagged;
   bool _picking = false; // showing the suggestions over a map
   bool _theirs = false; // showing the middle artist's own tracks
-  Future<List<(String, String)>>? _songs;
+  Future<List<ArtistTrack>>? _songs;
   String _playing = ''; // the preview link that is sounding
   static const _player = MethodChannel('beatdeck/preview');
   final _counts = ArtistCounts();
@@ -151,7 +153,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     setState(() {
       _theirs = theirs;
       if (theirs) {
-        _songs ??= ArtistMap.songs(_centre, year: _year.value);
+        _songs ??= ArtistMap.allTracks(_centre);
       } else {
         _playing = '';
       }
@@ -356,35 +358,52 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     );
   }
 
-  /// The middle artist's releases, each with its preview.
+  /// All the middle artist's tracks, with or without a preview.
   Widget _tracks() {
     final t = ThemeSettings.instance;
-    return FutureBuilder<List<(String, String)>>(
+    return FutureBuilder<List<ArtistTrack>>(
       future: _songs,
       builder: (_, got) {
         if (got.connectionState == ConnectionState.waiting) {
           return Center(child: Text('Finding tracks by $_centre…', style: TextStyle(color: t.muted)));
         }
-        final songs = got.data ?? const <(String, String)>[];
-        if (songs.isEmpty) return Center(child: Text('No tracks found for $_centre${_year.value == 0 ? '' : ' in ${_year.value}'}.', style: TextStyle(color: t.muted)));
-        return ListView(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text('$_centre on Deezer${_year.value == 0 ? '' : ', ${_year.value}'}: 30-second previews', style: const TextStyle(fontWeight: FontWeight.w700)),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-            child: Text('Deezer sometimes puts different artists with the same name together.',
-                style: TextStyle(color: t.muted, fontSize: 13)),
-          ),
-          for (final s in songs)
-            ListTile(
-              dense: true,
-              leading: Icon(_playing == s.$2 && s.$2.isNotEmpty ? Icons.stop_circle : Icons.play_circle, color: s.$2.isEmpty ? t.muted : t.accentA),
-              title: Text(s.$1),
-              onTap: s.$2.isEmpty ? null : () => _preview(s.$2),
-            ),
-        ]);
+        final year = _year.value;
+        final all = got.data ?? const <ArtistTrack>[];
+        final songs = [for (final s in all) if (year == 0 || s.year == year) s];
+        if (songs.isEmpty) return Center(child: Text('No tracks found for $_centre${year == 0 ? '' : ' in $year'}.', style: TextStyle(color: t.muted)));
+        return ListView.builder(
+          itemCount: songs.length + 1,
+          itemBuilder: (context, i) {
+            if (i == 0) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      _stop();
+                      setState(() => _playing = '');
+                      Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => SetIdeasPage(artist: _centre, own: all, library: widget.library)));
+                    },
+                    icon: const Icon(Icons.auto_awesome),
+                    label: const Text('Suggest a set'),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('${songs.length} tracks on Deezer${year == 0 ? '' : ' from $year'}. Deezer sometimes mixes up artists with the same name.',
+                      style: TextStyle(color: t.muted, fontSize: 13)),
+                ]),
+              );
+            }
+            final s = songs[i - 1];
+            return TrackRow(
+              track: s,
+              library: widget.library,
+              playing: _playing == s.preview,
+              onPlay: () => _preview(s.preview),
+              note: s.year > 0 ? '${s.year}' : '',
+            );
+          },
+        );
       },
     );
   }
