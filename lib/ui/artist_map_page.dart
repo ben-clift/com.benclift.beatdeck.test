@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sidedeck/state/library_controller.dart';
 import 'package:sidedeck/state/starred.dart';
 import 'package:sidedeck/suggest/artist_counts.dart';
 import 'package:sidedeck/suggest/artist_map.dart';
 import 'package:sidedeck/suggest/dj_lists.dart';
 import 'package:sidedeck/theme/theme_settings.dart';
+import 'package:sidedeck/ui/artist_page.dart';
 
 /// Type an artist and see who is near them. Tap a name to move there; the
 /// button closes the page and returns the name in the middle.
 class ArtistMapPage extends StatefulWidget {
-  const ArtistMapPage({super.key, this.start = '', this.genres = const [], this.genre = '', this.year});
+  const ArtistMapPage({super.key, this.start = '', this.genres = const [], this.genre = '', this.year, this.library});
+
+  /// Where downloads from an artist's page go.
+  final LibraryController? library;
 
   /// The year chosen, shared with the DJ search. 0 is any year.
   final ValueNotifier<int>? year;
@@ -67,6 +72,15 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
       if (mounted) setState(() {});
     }
     if (mounted && ask == _ask) setState(() => _checkingYears = false);
+  }
+
+  /// Their tracks, remixes and DJ sets.
+  void _open(String name) {
+    final library = widget.library;
+    if (library == null) return;
+    _stop();
+    setState(() => _playing = '');
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ArtistPage(name: name, library: library)));
   }
 
   void _pickYear(int year) {
@@ -280,6 +294,12 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
                 onSelectionChanged: (v) => _tab(v.first),
               ),
             ),
+          if (_centre.isNotEmpty && !_picking && !_theirs && widget.library != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Double-tap a name for all their tracks, remixes and DJ sets',
+                  style: TextStyle(color: t.muted, fontSize: 12)),
+            ),
           if (_centre.isNotEmpty && !_picking && !_theirs && _styles.isNotEmpty)
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -462,6 +482,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
             rect: spots[i]!,
             child: InkWell(
               onTap: i == 0 ? null : () => _go(names[i]),
+              onDoubleTap: () => _open(names[i]),
               child: Center(child: Text(_label(names[i]), style: style(i), maxLines: 1, overflow: TextOverflow.ellipsis)),
             ),
           ),

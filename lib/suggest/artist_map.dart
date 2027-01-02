@@ -237,6 +237,43 @@ class ArtistMap {
     return out;
   }
 
+  /// Everything by or with [name] that Deezer lists: their releases, newest
+  /// first, then tracks they appear on, including remixes.
+  static Future<List<({String title, String by, String preview, String page})>> allTracks(String name) async {
+    final artist = (await find(name)).artist;
+    if (artist == null) return const [];
+    final want = key('${artist['name']}');
+    final out = <String, ({String title, String by, String preview, String page})>{};
+    void add(Map t) {
+      final by = '${(t['artist'] as Map?)?['name'] ?? artist['name']}';
+      out.putIfAbsent(key('$by ${t['title']}'),
+          () => (title: '${t['title']}', by: by, preview: '${t['preview'] ?? ''}', page: 'https://www.deezer.com/track/${t['id']}'));
+    }
+
+    final albums = [...await _list('/artist/${artist['id']}/albums', {'limit': '100'})]
+      ..sort((a, b) => '${b['release_date']}'.compareTo('${a['release_date']}'));
+    // A few at a time, to stay inside Deezer's request limit.
+    for (var i = 0; i < albums.length && i < 60; i += 5) {
+      await Future.wait([
+        for (final a in albums.skip(i).take(5))
+          () async {
+            try {
+              (await _list('/album/${a['id']}/tracks', {'limit': '60'})).forEach(add);
+            } catch (_) {} // the other releases still list
+          }(),
+      ]);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
+    // Their name in the title is a remix or a feature on someone else's.
+    final safe = '${artist['name']}'.replaceAll('"', '');
+    for (final q in ['artist:"$safe"', '$safe remix']) {
+      for (final t in await _list('/search', {'q': q, 'limit': '100'})) {
+        if (key('${(t['artist'] as Map?)?['name']}') == want || key('${t['title']}').contains(want)) add(t);
+      }
+    }
+    return out.values.toList();
+  }
+
   /// Where each of [count] names would like to be, from -1 to 1 each way, with
   /// number 0 in the middle. Linked names are drawn together and the rest
   /// push apart, so alike artists form groups.

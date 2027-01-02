@@ -1911,6 +1911,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     final chosen = await Navigator.of(context).push(MaterialPageRoute<String>(builder: (_) => ArtistMapPage(
               start: _djName.text.trim(),
               year: _djYear,
+              library: widget.library,
               genres: [for (final i in _vibeOrder) (_vibes[i].label, _vibes[i].genres)],
               genre: _picked.isEmpty ? '' : _vibes[_picked.first].label,
             )));

@@ -181,6 +181,24 @@ class MainActivity : FlutterActivity() {
                         stopPreview()
                         result.success(null)
                     }
+                    "pause" -> {
+                        runCatching { preview?.pause() }
+                        result.success(null)
+                    }
+                    "resume" -> {
+                        runCatching { preview?.start() }
+                        result.success(null)
+                    }
+                    "seek" -> {
+                        runCatching { preview?.seekTo((call.argument<Number>("ms") ?: 0).toInt()) }
+                        result.success(null)
+                    }
+                    // Where a long stream has got to; null once it is over.
+                    "state" -> result.success(preview?.let { mp ->
+                        runCatching {
+                            mapOf("pos" to mp.currentPosition, "dur" to mp.duration, "playing" to mp.isPlaying)
+                        }.getOrNull()
+                    })
                     else -> result.notImplemented()
                 }
             }
