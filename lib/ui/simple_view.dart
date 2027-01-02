@@ -4452,7 +4452,7 @@ Container(
           _press('style', 'Finding something in your style', () => _styleFallback(force: true), secs: 5);
         }
       case 'style':
-        await _selSheet('My style', 'My style', _StyleBox(onPlayNow: () => _styleFallback(force: true)));
+        await _selSheet('My style', 'My style', _StyleBox(onPlayNow: () => _styleFallback(force: true), onMap: _artistMap));
       case 'legend':
         if (path == null || path.isEmpty) return;
         await Legends.instance.toggle(path);
@@ -5173,8 +5173,9 @@ class StyleSettings {
 }
 
 class _StyleBox extends StatefulWidget {
-  const _StyleBox({required this.onPlayNow});
+  const _StyleBox({required this.onPlayNow, required this.onMap});
   final VoidCallback onPlayNow;
+  final VoidCallback onMap;
   @override
   State<_StyleBox> createState() => _StyleBoxState();
 }
@@ -5224,6 +5225,15 @@ class _StyleBoxState extends State<_StyleBox> {
             ),
           ),
         ]),
+      ),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        onPressed: () {
+          Navigator.pop(context);
+          widget.onMap();
+        },
+        icon: const Icon(Icons.hub_outlined),
+        label: const Text('Artist map: find who sounds like who'),
       ),
       const SizedBox(height: 12),
       const Text('Starred tracks to use', style: TextStyle(fontWeight: FontWeight.w700)),

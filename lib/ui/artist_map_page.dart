@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sidedeck/state/library_controller.dart';
@@ -256,50 +257,45 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-            child: Row(children: [
-              if (_trail.isNotEmpty)
-                IconButton(tooltip: 'Back to ${_trail.last}', icon: const Icon(Icons.undo), onPressed: () => _go(_trail.removeLast(), back: true)),
-              Expanded(
-                child: TextField(
-                  controller: _name,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: _go,
-                  decoration: const InputDecoration(labelText: 'Artist', border: OutlineInputBorder(), isDense: true),
-                ),
+            child: TextField(
+              controller: _name,
+              textInputAction: TextInputAction.search,
+              onSubmitted: _go,
+              decoration: InputDecoration(
+                hintText: 'Search an artist',
+                isDense: true,
+                prefixIcon: _trail.isEmpty
+                    ? const Icon(Icons.search)
+                    : IconButton(tooltip: 'Back to ${_trail.last}', icon: const Icon(Icons.undo), onPressed: () => _go(_trail.removeLast(), back: true)),
+                suffixIcon: IconButton(tooltip: 'Search', icon: const Icon(Icons.arrow_forward), onPressed: () => _go(_name.text)),
               ),
-              IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: () => _go(_name.text)),
-            ]),
+            ),
           ),
+          // Map or tracks on the left, the year on the right: one line.
           if (_centre.isNotEmpty && !_picking)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: DropdownButtonFormField<int>(
-                value: _year.value,
-                decoration: const InputDecoration(labelText: 'Released in', border: OutlineInputBorder(), isDense: true),
-                items: [
-                  const DropdownMenuItem(value: 0, child: Text('Any year')),
-                  for (var y = DateTime.now().year; y >= 1960; y--) DropdownMenuItem(value: y, child: Text('$y')),
-                ],
-                onChanged: (v) => _pickYear(v ?? 0),
-              ),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Row(children: [
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [ButtonSegment(value: false, label: Text('Map')), ButtonSegment(value: true, label: Text('Tracks'))],
+                  selected: {_theirs},
+                  onSelectionChanged: (v) => _tab(v.first),
+                ),
+                const Spacer(),
+                DropdownButton<int>(
+                  value: _year.value,
+                  underline: const SizedBox.shrink(),
+                  dropdownColor: t.panel,
+                  items: [
+                    const DropdownMenuItem(value: 0, child: Text('Any year')),
+                    for (var y = DateTime.now().year; y >= 1960; y--) DropdownMenuItem(value: y, child: Text('$y')),
+                  ],
+                  onChanged: (v) => _pickYear(v ?? 0),
+                ),
+              ]),
             ),
           if (_note.isNotEmpty) Padding(padding: const EdgeInsets.all(12), child: Text(_note, style: TextStyle(color: t.muted))),
-          if (_centre.isNotEmpty && !_picking)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: const [ButtonSegment(value: false, label: Text('Map')), ButtonSegment(value: true, label: Text('Tracks'))],
-                selected: {_theirs},
-                onSelectionChanged: (v) => _tab(v.first),
-              ),
-            ),
-          if (_centre.isNotEmpty && !_picking && !_theirs && widget.library != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text('Double-tap a name for all their tracks, remixes and DJ sets',
-                  style: TextStyle(color: t.muted, fontSize: 13)),
-            ),
           if (_centre.isNotEmpty && !_picking && !_theirs && _styles.isNotEmpty)
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -335,7 +331,14 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
                                       ? (_checkingYears ? 'Checking who released in ${_year.value}…' : 'Nobody here released in ${_year.value}.')
                                       : (_style.isEmpty ? 'No similar artists found for $_centre yet.\nTheir own music is under Tracks.' : ''),
                                   textAlign: TextAlign.center, style: TextStyle(color: t.muted)))
-                          : LayoutBuilder(builder: (context, c) => _map(context, c.biggest))))),
+                          : Container(
+                              margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                              clipBehavior: Clip.antiAlias,
+                              decoration: t.box(size: 300),
+                              child: LayoutBuilder(builder: (context, c) => _map(context, c.biggest)),
+                            )))),
+          if (_centre.isNotEmpty && !_picking && !_theirs && widget.library != null)
+            Text('Tap a name to move there  ·  double-tap for their music', style: TextStyle(color: t.muted, fontSize: 13)),
           if (_centre.isNotEmpty && !_picking)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
@@ -461,7 +464,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
         () {
           final p = TextPainter(text: TextSpan(text: _label(names[i]), style: style(i)), textDirection: TextDirection.ltr, textScaler: scale, maxLines: 1)
             ..layout(maxWidth: area.width - 24);
-          final s = Size(p.width + 14, p.height + 10);
+          final s = Size(p.width + (i <= 12 ? 22 : 12), p.height + (i <= 12 ? 14 : 8));
           p.dispose();
           return s;
         }(),
@@ -473,6 +476,15 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     ];
     final spots = ArtistMap.layout(area, sizes, links.isEmpty ? null : ArtistMap.cluster(names.length, links));
     return Stack(children: [
+      Positioned.fill(
+        child: CustomPaint(
+          painter: _Web(
+            spots.isEmpty ? null : spots[0]?.center,
+            [for (var i = 1; i < names.length && i <= 12; i++) if (spots[i] != null) spots[i]!.center],
+            t.accentA,
+          ),
+        ),
+      ),
       for (var i = 0; i < names.length; i++)
         if (spots[i] != null)
           AnimatedPositioned.fromRect(
@@ -483,9 +495,54 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
             child: InkWell(
               onTap: i == 0 ? null : () => _go(names[i]),
               onDoubleTap: () => _open(names[i]),
-              child: Center(child: Text(_label(names[i]), style: style(i), maxLines: 1, overflow: TextOverflow.ellipsis)),
+              borderRadius: BorderRadius.circular(30),
+              child: Center(
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: i <= 12 ? 9 : 4, vertical: i <= 12 ? 4 : 1),
+                  decoration: i > 12
+                      ? null
+                      : BoxDecoration(
+                          borderRadius: BorderRadius.circular(30),
+                          color: i == 0 ? t.accentA : t.panelAlt,
+                          border: Border.all(color: i == 0 ? t.accentA : (i <= 5 ? t.accentA.withValues(alpha: .55) : t.line)),
+                          boxShadow: i == 0 ? [BoxShadow(color: t.accentA.withValues(alpha: .45), blurRadius: 18)] : null,
+                        ),
+                  // The middle name is on a solid colour: dark or light, whichever reads.
+                  child: Text(_label(names[i]),
+                      style: i == 0 ? style(i).copyWith(color: t.accentA.computeLuminance() > 0.35 ? Colors.black : Colors.white) : style(i),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
+                ),
+              ),
             ),
           ),
     ]);
   }
+}
+
+/// Faint rings round the middle artist and a line to each of the closest.
+class _Web extends CustomPainter {
+  _Web(this.centre, this.near, this.colour);
+
+  final Offset? centre;
+  final List<Offset> near;
+  final Color colour;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = centre;
+    if (c == null) return;
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = colour.withValues(alpha: .08);
+    for (var r = 70.0; r < size.longestSide; r += 70) {
+      canvas.drawCircle(c, r, ring);
+    }
+    for (var i = 0; i < near.length; i++) {
+      canvas.drawLine(c, near[i], Paint()..color = colour.withValues(alpha: i < 5 ? .35 : .14));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Web old) => old.centre != centre || old.colour != colour || !listEquals(old.near, near);
 }
