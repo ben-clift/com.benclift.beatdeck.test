@@ -19,6 +19,8 @@ void main() {
     expect(DjPicks.fitsYear(2016, 2019), isFalse);
     expect(DjPicks.fitsYear(2020, 2019), isFalse);
     expect(DjPicks.fitsYear(0, 2019), isFalse);
+    expect(DjPicks.fitsYear(2010, 2019, 2008), isTrue);
+    expect(DjPicks.fitsYear(2007, 2019, 2008), isFalse);
   });
 
   test('a playlist counts for a DJ only when it names them in whole words', () {

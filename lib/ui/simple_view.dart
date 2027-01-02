@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:sidedeck/ui/year_range.dart';
 import 'package:sidedeck/automix/mood_scale.dart';
 import 'package:sidedeck/ui/tidy_name.dart';
 import 'package:sidedeck/automix/genre_drift.dart';
@@ -332,7 +333,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   final _labelName = TextEditingController();
   final _labelArtists = ValueNotifier<List<String>>(const []);
   final _djLabels = ValueNotifier<List<String>>(const []);
-  final _djYear = ValueNotifier<int>(0); // 0 = any year
+  final _djYear = ValueNotifier<YearRange>(anyYears);
   bool _makeOpen = false;
   final _setAsk = TextEditingController();
   final _djName = TextEditingController();
@@ -1586,7 +1587,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     final List<Suggestion> own, related;
     final String era;
     try {
-      final got = await DjPicks().split(dj, year: year);
+      final got = await DjPicks().split(dj, year: year.$2, from: year.$1);
       own = [for (final s in got.own) if (!Dislikes.instance.hasTrack(s.artist, s.title)) s];
       related = [for (final s in got.related) if (!Dislikes.instance.hasTrack(s.artist, s.title)) s];
       era = got.to == 0 ? '' : '${got.from} to ${got.to}';
@@ -1722,17 +1723,12 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       ),
       const SizedBox(height: 8),
       // A listener, so it also redraws inside the Request sheet.
-      ValueListenableBuilder<int>(
+      ValueListenableBuilder<YearRange>(
         valueListenable: _djYear,
-        builder: (_, year, __) => DropdownButtonFormField<int>(
-          value: year,
-          decoration: const InputDecoration(labelText: 'Year they played it', border: OutlineInputBorder(), isDense: true),
-          items: [
-            const DropdownMenuItem(value: 0, child: Text('Any year')),
-            for (var y = DateTime.now().year; y >= 1960; y--) DropdownMenuItem(value: y, child: Text('$y')),
-          ],
-          onChanged: (v) => _djYear.value = v ?? 0,
-        ),
+        builder: (_, years, __) => Row(children: [
+          const Expanded(child: Text('Years they played it')),
+          YearRangeButton(value: years, onChanged: (v) => _djYear.value = v),
+        ]),
       ),
       const SizedBox(height: 8),
       FilledButton.icon(onPressed: _playLikeDj, icon: const Icon(Ph.search, size: 18), label: const Text('Get their kind of tracks')),
@@ -1944,7 +1940,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     }
     FocusManager.instance.primaryFocus?.unfocus();
     final year = _djYear.value;
-    final when = year == 0 ? '' : ' in $year';
+    final when = year == anyYears ? '' : ' in ${yearsText(year)}';
     _toast('Finding what $name played$when…');
     _djLabels.value = const [];
     unawaited(LabelPicks().labelsOf(name).then((l) {
@@ -1953,7 +1949,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     // Whatever the genres were fetching stops now.
     AutoFetch.instance.beginDj(name);
     try {
-      var found = await DjPicks().tracks(name, year: year);
+      var found = await DjPicks().tracks(name, year: year.$2, from: year.$1);
       if (!mounted) return;
       if (found.isEmpty) {
         // Nothing by them: the closest artists instead.
@@ -1967,7 +1963,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         return;
       }
       // All of it goes in a playlist, so you can come back to the rest.
-      final list = year == 0 ? '$name · DJ picks' : '$name · DJ picks · $year';
+      final list = year == anyYears ? '$name · DJ picks' : '$name · DJ picks · ${yearsText(year)}';
       await SetPlaylist.saveSuggestions(
           list,
           [for (final s in found) if (!Dislikes.instance.hasTrack(s.artist, s.title)) (s.artist, s.title)],

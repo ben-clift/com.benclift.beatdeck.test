@@ -12,6 +12,7 @@ import 'package:sidedeck/theme/theme_settings.dart';
 import 'package:sidedeck/ui/artist_page.dart';
 import 'package:sidedeck/ui/set_ideas_page.dart';
 import 'package:sidedeck/ui/track_links.dart';
+import 'package:sidedeck/ui/year_range.dart';
 
 /// Type an artist and see who is near them. Tap a name to move there; the
 /// button closes the page and returns the name in the middle.
@@ -28,7 +29,7 @@ class ArtistMapPage extends StatefulWidget {
   final LibraryController? library;
 
   /// The year chosen, shared with the DJ search. 0 is any year.
-  final ValueNotifier<int>? year;
+  final ValueNotifier<YearRange>? year;
 
   final String start;
 
@@ -52,7 +53,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
   List<String> _styles = const []; // the genres the middle artist works in
   String _style = ''; // '' shows alike artists, else that genre's artists
   List<String> _inStyle = const [];
-  late final ValueNotifier<int> _year = widget.year ?? ValueNotifier(0);
+  late final ValueNotifier<YearRange> _year = widget.year ?? ValueNotifier(anyYears);
   final Map<String, Set<int>> _years = {}; // when each artist released
   bool _checkingYears = false;
 
@@ -60,12 +61,12 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
   List<String> get _shown {
     final all = _style.isEmpty ? _near : _inStyle;
     final y = _year.value;
-    return y == 0 ? all : [for (final n in all) if (_years[n]?.contains(y) ?? false) n];
+    return y == anyYears ? all : [for (final n in all) if (_years[n]?.any((x) => inYears(x, y)) ?? false) n];
   }
 
   /// Looks up release years for the names on the map, a few at a time.
   Future<void> _checkYears() async {
-    if (_year.value == 0) return;
+    if (_year.value == anyYears) return;
     final ask = _ask;
     final wanted = [for (final n in _style.isEmpty ? _near : _inStyle) if (!_years.containsKey(n)) n];
     if (wanted.isEmpty) return;
@@ -94,7 +95,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ArtistPage(name: name, library: library)));
   }
 
-  void _pickYear(int year) {
+  void _pickYear(YearRange year) {
     _stop();
     setState(() {
       _year.value = year;
@@ -329,16 +330,12 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
                     if (v.first != 2) _tab(v.first == 1);
                   },
                 ),
-                const Spacer(),
-                DropdownButton<int>(
-                  value: _year.value,
-                  underline: const SizedBox.shrink(),
-                  dropdownColor: t.panel,
-                  items: [
-                    const DropdownMenuItem(value: 0, child: Text('Any year')),
-                    for (var y = DateTime.now().year; y >= 1960; y--) DropdownMenuItem(value: y, child: Text('$y')),
-                  ],
-                  onChanged: (v) => _pickYear(v ?? 0),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(fit: BoxFit.scaleDown, child: YearRangeButton(value: _year.value, onChanged: _pickYear)),
+                  ),
                 ),
               ]),
             ),
@@ -374,8 +371,8 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
                       : (_shown.isEmpty
                           ? Center(
                               child: Text(
-                                  _year.value != 0
-                                      ? (_checkingYears ? 'Checking who released in ${_year.value}…' : 'Nobody here released in ${_year.value}.')
+                                  _year.value != anyYears
+                                      ? (_checkingYears ? 'Checking who released in ${yearsText(_year.value)}…' : 'Nobody here released in ${yearsText(_year.value)}.')
                                       : (_style.isEmpty ? 'No similar artists found for $_centre yet.\nTheir own music is under Tracks.' : ''),
                                   textAlign: TextAlign.center, style: TextStyle(color: t.muted)))
                           : Container(
@@ -414,8 +411,8 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
         }
         final year = _year.value;
         final all = DiscogsArtist.merge(got.data ?? const <ArtistTrack>[], _discogs.tracks);
-        final songs = [for (final s in all) if (year == 0 || s.year == year) s];
-        if (songs.isEmpty) return Center(child: Text('No tracks found for $_centre${year == 0 ? '' : ' in $year'}.', style: TextStyle(color: t.muted)));
+        final songs = [for (final s in all) if (inYears(s.year, year)) s];
+        if (songs.isEmpty) return Center(child: Text('No tracks found for $_centre${year == anyYears ? '' : ' in ${yearsText(year)}'}.', style: TextStyle(color: t.muted)));
         return ListView.builder(
           itemCount: songs.length + 1,
           itemBuilder: (context, i) {
@@ -434,7 +431,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
                     label: const Text('Suggest a set'),
                   ),
                   const SizedBox(height: 8),
-                  Text('${songs.length} tracks${year == 0 ? '' : ' from $year'}${_discogs.tracks.isEmpty ? ' on Deezer' : ' on Deezer and Discogs'}.'
+                  Text('${songs.length} tracks${year == anyYears ? '' : ' from ${yearsText(year)}'}${_discogs.tracks.isEmpty ? ' on Deezer' : ' on Deezer and Discogs'}.'
                       '${_askingDiscogs ? ' Checking Discogs…' : ''} Artists with the same name can get mixed up.',
                       style: TextStyle(color: t.muted, fontSize: 13)),
                   if (!_hasDiscogs)

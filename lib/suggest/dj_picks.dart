@@ -30,9 +30,10 @@ class DjPicks {
     return jsonDecode(utf8.decode(r.bodyBytes));
   }
 
-  /// A DJ plays new releases and recent ones: the chosen year and the two
-  /// before it.
-  static bool fitsYear(int released, int year) => released > 0 && released <= year && released >= year - 2;
+  /// A DJ plays new releases and recent ones: [year] and back to [from], or
+  /// the two years before it when no [from] is given.
+  static bool fitsYear(int released, int year, [int from = 0]) =>
+      released > 0 && released <= year && released >= (from > 0 ? from : year - 2);
 
   /// Orders candidates by how strong the evidence is: [seen] pairs a track
   /// ("artist", "title") with a weight, once per place it turned up. Equal
@@ -102,16 +103,16 @@ class DjPicks {
   /// What [dj] made ([own]) and what producers like them made ([related]), both
   /// from the years [from] to [to] (0 when the era is not known). Looked up at
   /// most once a week.
-  Future<({List<Suggestion> own, List<Suggestion> related, int from, int to})> split(String dj, {int year = 0}) async {
+  Future<({List<Suggestion> own, List<Suggestion> related, int from, int to})> split(String dj, {int year = 0, int from = 0}) async {
     final name = dj.trim();
     final prefs = await SharedPreferences.getInstance();
-    final cacheKey = 'dj_split_v1|${name.toLowerCase()}|$year';
+    final cacheKey = 'dj_split_v1|${name.toLowerCase()}|$year${from > 0 ? '|$from' : ''}';
     List<Suggestion> read(dynamic l) => [for (final t in (l as List)) Suggestion(t[0] as String, t[1] as String, 0, 'Like $name')];
     try {
       final hit = jsonDecode(prefs.getString(cacheKey) ?? '') as Map;
       if (DateTime.now().millisecondsSinceEpoch - (hit['at'] as num) < const Duration(days: 7).inMilliseconds) {
         final to = hit['to'] as int;
-        return (own: read(hit['own']), related: read(hit['rel']), from: to == 0 ? 0 : to - 2, to: to);
+        return (own: read(hit['own']), related: read(hit['rel']), from: from > 0 ? from : (to == 0 ? 0 : to - 2), to: to);
       }
     } catch (_) {}
 
@@ -127,7 +128,7 @@ class DjPicks {
     // Tracks from one artist's releases of the era, remixes first.
     Future<List<String>> releases(Object? id, List<Map> albums, int most) async {
       final titles = <String>[];
-      for (final a in albums.where((a) => end == 0 || fitsYear(SuggestService.yearOf(a), end)).take(most)) {
+      for (final a in albums.where((a) => end == 0 || fitsYear(SuggestService.yearOf(a), end, from)).take(most)) {
         for (final t in data(await _get('https://api.deezer.com/album/${a['id']}/tracks?limit=50'))) {
           titles.add('${t['title']}');
         }
@@ -148,7 +149,7 @@ class DjPicks {
         for (final t in data(await _get('https://api.deezer.com/search?q=${Uri.encodeQueryComponent('$name remix')}&limit=50'))) {
           if (!namesDj('${t['title']}', name) || checked >= 30) continue;
           checked++;
-          if (end != 0 && !fitsYear(SuggestService.yearOf(await _get('https://api.deezer.com/track/${t['id']}') as Map), end)) continue;
+          if (end != 0 && !fitsYear(SuggestService.yearOf(await _get('https://api.deezer.com/track/${t['id']}') as Map), end, from)) continue;
           add(own, '${(t['artist'] as Map?)?['name']}', '${t['title']}');
         }
       } catch (_) {}
@@ -170,7 +171,7 @@ class DjPicks {
       } catch (_) {}
     }
     // What their playlists of the era hold, which also covers a DJ with no releases.
-    for (final s in await tracks(name, year: end)) {
+    for (final s in await tracks(name, year: end, from: from)) {
       add(isTheirs(s.artist, s.title, name) ? own : related, s.artist, s.title);
     }
 
@@ -179,13 +180,13 @@ class DjPicks {
       await prefs.setString(cacheKey,
           jsonEncode({'at': DateTime.now().millisecondsSinceEpoch, 'to': end, 'own': pairs(own), 'rel': pairs(related)}));
     }
-    return (own: own, related: related, from: end == 0 ? 0 : end - 2, to: end);
+    return (own: own, related: related, from: from > 0 ? from : (end == 0 ? 0 : end - 2), to: end);
   }
 
   /// Tracks for [dj], best evidence first. Empty when nothing is found. With a
   /// [year], only ones they might have played then: from playlists named for
   /// them and that year, or released around it.
-  Future<List<Suggestion>> tracks(String dj, {int year = 0}) async {
+  Future<List<Suggestion>> tracks(String dj, {int year = 0, int from = 0}) async {
     final name = dj.trim();
     if (name.isEmpty) return [];
     final prefs = await SharedPreferences.getInstance();
@@ -193,7 +194,7 @@ class DjPicks {
     try {
       saved = jsonDecode(prefs.getString(_key) ?? '{}') as Map<String, dynamic>;
     } catch (_) {}
-    final cacheKey = year == 0 ? name.toLowerCase() : '${name.toLowerCase()}|$year';
+    final cacheKey = year == 0 ? name.toLowerCase() : '${name.toLowerCase()}|$year${from > 0 ? '|$from' : ''}';
     final hit = saved[cacheKey];
     final now = DateTime.now().millisecondsSinceEpoch;
     if (hit is Map && now - (hit['at'] as num) < const Duration(days: 7).inMilliseconds) {
@@ -223,7 +224,8 @@ class DjPicks {
         for (final l in found)
           if (namesDj('${l['title']}', name) && ((l['nb_tracks'] as num?) ?? 0) >= 8) l,
       ];
-      bool ofYear(Map l) => year != 0 && '${l['title']}'.contains('$year');
+      bool ofYear(Map l) =>
+          year != 0 && [for (var y = from > 0 ? from : year; y <= year; y++) y].any((y) => '${l['title']}'.contains('$y'));
       lists.sort((a, b) => (ofYear(b) ? 1 : 0) - (ofYear(a) ? 1 : 0));
       for (final l in lists.take(12)) {
         try {
@@ -277,7 +279,7 @@ class DjPicks {
           if (id == null) return false;
           checked++;
           try {
-            return fitsYear(SuggestService.yearOf(await _get('https://api.deezer.com/track/$id') as Map), year);
+            return fitsYear(SuggestService.yearOf(await _get('https://api.deezer.com/track/$id') as Map), year, from);
           } catch (_) {
             return false;
           }
