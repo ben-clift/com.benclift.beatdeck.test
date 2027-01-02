@@ -7,6 +7,7 @@ import 'package:sidedeck/suggest/artist_counts.dart';
 import 'package:sidedeck/suggest/artist_map.dart';
 import 'package:sidedeck/suggest/discogs_artist.dart';
 import 'package:sidedeck/suggest/dj_lists.dart';
+import 'package:sidedeck/theme/sidedeck_theme.dart';
 import 'package:sidedeck/theme/theme_settings.dart';
 import 'package:sidedeck/ui/artist_page.dart';
 import 'package:sidedeck/ui/set_ideas_page.dart';
@@ -15,7 +16,13 @@ import 'package:sidedeck/ui/track_links.dart';
 /// Type an artist and see who is near them. Tap a name to move there; the
 /// button closes the page and returns the name in the middle.
 class ArtistMapPage extends StatefulWidget {
-  const ArtistMapPage({super.key, this.start = '', this.genres = const [], this.genre = '', this.year, this.library});
+  const ArtistMapPage({super.key, this.start = '', this.genres = const [], this.genre = '', this.year, this.library, this.embedded = false, this.onChosen, this.onCentre});
+
+  /// True when the map is the front page itself rather than a page over it.
+  final bool embedded;
+
+  /// "Get tracks like" and moving about, for the front page.
+  final ValueChanged<String>? onChosen, onCentre;
 
   /// Where downloads from an artist's page go.
   final LibraryController? library;
@@ -144,7 +151,10 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     _ready.then((_) {
       if (mounted) setState(() {});
     });
-    if (widget.start.isNotEmpty) _go(widget.start, chosen: false);
+    // On the front page there is always a map to look at.
+    var first = widget.start;
+    if (first.isEmpty && widget.embedded) first = djLists[_genre]?.first ?? '';
+    if (first.isNotEmpty) _go(first, chosen: false);
   }
 
   @override
@@ -209,6 +219,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
         }
         if (!back && _centre.isNotEmpty) _trail.add(_centre);
         _centre = found;
+        widget.onCentre?.call(found);
         _near = got.$2;
         _fromLists = got.$3;
         _links = const [];
@@ -275,7 +286,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     final t = ThemeSettings.instance;
     return Scaffold(
       backgroundColor: t.bg,
-      appBar: AppBar(backgroundColor: t.bg, title: const Text('Artist map'), actions: [
+      appBar: widget.embedded ? null : AppBar(backgroundColor: t.bg, title: const Text('Artist map'), actions: [
         if (_centre.isNotEmpty)
           TextButton(
             onPressed: () => setState(() => _picking = !_picking),
@@ -284,6 +295,14 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
       ]),
       body: SafeArea(
         child: Column(children: [
+          if (widget.embedded)
+            Row(children: [
+              const SizedBox(width: 14),
+              Text('ARTIST MAP', style: TextStyle(fontFamily: SideDeckTheme.label, fontWeight: FontWeight.w700, fontSize: 20, letterSpacing: 2.4, color: t.accentA)),
+              const Spacer(),
+              if (_centre.isNotEmpty)
+                TextButton(onPressed: () => setState(() => _picking = !_picking), child: Text(_picking ? 'Close' : 'Suggestions')),
+            ]),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
             child: TextField(
@@ -374,7 +393,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: () => Navigator.pop(context, _centre),
+                  onPressed: () => widget.embedded ? widget.onChosen?.call(_centre) : Navigator.pop(context, _centre),
                   icon: const Icon(Icons.queue_music),
                   label: Text('Get tracks like $_centre', maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),

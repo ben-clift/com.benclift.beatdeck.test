@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:sidedeck/ui/map_card.dart';
 import 'package:sidedeck/ui/tidy_name.dart';
 import 'package:sidedeck/automix/genre_drift.dart';
 import 'package:sidedeck/automix/genre_hold.dart';
@@ -1924,6 +1923,10 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
             )));
     AppMode.release();
     if (chosen == null || !mounted) return;
+    await _playLike(chosen);
+  }
+
+  Future<void> _playLike(String chosen) async {
     _djName.text = chosen;
     setState(() => _djOpen = true);
     await _playLikeDj();
@@ -3691,17 +3694,26 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     );
   }
 
-  Widget _sectionLink({required String title, required String summary, required bool open, required VoidCallback onTap, bool opens = true}) {
+  Widget _sectionLink({required IconData icon, required String title, required String summary, required bool open, required VoidCallback onTap, bool opens = true}) {
     return InkWell(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
         decoration: ThemeSettings.instance.box(size: 50),
         child: Row(children: [
-          Text(title.toUpperCase(),
-              style: const TextStyle(fontFamily: SideDeckTheme.label, fontWeight: FontWeight.w700, fontSize: 17, letterSpacing: 1.4)),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: SideDeckTheme.accentA.withValues(alpha: .16), borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, size: 22, color: SideDeckTheme.accentA),
+          ),
           const SizedBox(width: 12),
-          Expanded(child: Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _dim))),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: _dim)),
+            ]),
+          ),
           Icon(!opens ? Icons.chevron_right : (open ? Ph.keyboardArrowUp : Ph.keyboardArrowDown), color: SideDeckTheme.accentB),
         ]),
       ),
@@ -3764,12 +3776,69 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProjectorPage(dj: widget.dj)));
   }
 
-  bool _findOpen = false; // the "Find music" tools on the front page
+  String _mapCentre = ''; // where the front page's map was left
+  final _sheetSize = ValueNotifier<double>(_sheetStart);
+  static const _sheetStart = 0.36;
 
-  /// The choices scroll; Start stays put underneath them.
+  /// The front page: the artist map, with everything else in a list that pulls
+  /// up over it. Start stays put underneath.
   Widget _chooser() {
+    final map = ArtistMapPage(
+      key: const ValueKey('front-map'),
+      embedded: true,
+      start: _mapCentre.isNotEmpty ? _mapCentre : _djName.text.trim(),
+      year: _djYear,
+      library: widget.library,
+      genres: [for (final i in _vibeOrder) (_vibes[i].label, _vibes[i].genres)],
+      genre: _picked.isEmpty ? '' : _vibes[_picked.first].label,
+      onChosen: _playLike,
+      onCentre: (name) => _mapCentre = name,
+    );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(child: _choices()),
+      Expanded(
+        child: LayoutBuilder(builder: (context, box) {
+          return Stack(children: [
+            // The map grows as the list is pulled down. It is never squashed
+            // smaller than this: the list and keyboard just cover it.
+            ValueListenableBuilder<double>(
+              valueListenable: _sheetSize,
+              child: map,
+              builder: (_, size, child) {
+                final high = math.max(box.maxHeight * (1 - math.min(size, _sheetStart)), 430.0);
+                return Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: math.min(high, box.maxHeight),
+                  child: ClipRect(child: OverflowBox(alignment: Alignment.topCenter, minHeight: high, maxHeight: high, child: child)),
+                );
+              },
+            ),
+            NotificationListener<DraggableScrollableNotification>(
+              onNotification: (n) {
+                _sheetSize.value = n.extent;
+                return false;
+              },
+              child: DraggableScrollableSheet(
+                initialChildSize: _sheetStart,
+                minChildSize: 0.11,
+                maxChildSize: 1,
+                snap: true,
+                snapSizes: const [_sheetStart],
+                builder: (context, scroll) => Container(
+                  decoration: BoxDecoration(
+                    color: _panel,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                    border: Border.all(color: SideDeckTheme.accentA.withValues(alpha: .35)),
+                    boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 18, offset: Offset(0, -4))],
+                  ),
+                  child: _choices(scroll),
+                ),
+              ),
+            ),
+          ]);
+        }),
+      ),
       const SizedBox(height: 10),
       SizedBox(
         height: 60,
@@ -3782,32 +3851,30 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       ),
       if (_note.isNotEmpty) ...[
         const SizedBox(height: 8),
-        Text(_note, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFB8B3AA))),
+        Text(_note, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFB8B3AA))),
       ],
-      if (_starting) ...[
-        const Text('The first track can take a minute on a new phone. Keep the app open.',
-            textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
-        TextButton(onPressed: _stop, child: const Text('Cancel')),
-      ],
+      if (_starting) TextButton(onPressed: _stop, child: const Text('Cancel')),
     ]);
   }
 
-  Widget _choices() {
+  /// A heading over each group of rows in the list.
+  Widget _group(String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+        child: Text(title,
+            style: TextStyle(fontFamily: SideDeckTheme.label, fontWeight: FontWeight.w700, fontSize: 14, letterSpacing: 2, color: SideDeckTheme.accentA)),
+      );
+
+  Widget _choices(ScrollController scroll) {
     return ListView(
+      controller: scroll,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       children: [
-        if (widget.dj.automixOn) _miniPlayer(widget.dj),
-        const SizedBox(height: 12),
-        ArtistMapCard(onTap: _artistMap),
-        const SizedBox(height: 12),
-        _pickUpButton(),
-        _sectionLink(
-          title: 'Library & playlists',
-          summary: 'Your tracks and saved sets',
-          open: false,
-          opens: false,
-          onTap: _showLibrary,
-        ),
+        Center(child: Container(width: 44, height: 5, decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(3)))),
         const SizedBox(height: 10),
+        const Text('What do you feel like?', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        if (widget.dj.automixOn) _miniPlayer(widget.dj),
+        _pickUpButton(),
         ListenableBuilder(
           listenable: AutoFetch.instance,
           builder: (_, __) => !AutoFetch.instance.djMode
@@ -3822,15 +3889,9 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                   ),
                 ),
         ),
-        const Text('What do you feel like?',
-            style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        const Text(
-          'Pick one or more, then tap Start. The music is found, downloaded and mixed for you.',
-          style: TextStyle(color: Color(0xFFB8B3AA)),
-        ),
-        const SizedBox(height: 14),
+        _group('PLAY'),
         _sectionLink(
+          icon: Ph.equalizer,
           title: 'Genres',
           summary: _picked.isEmpty
               ? 'None picked'
@@ -3855,6 +3916,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         )),
         const SizedBox(height: 6),
         _sectionLink(
+          icon: Ph.tune,
           title: 'Options',
           summary: _optionsSummary(),
           open: _optionsOpen,
@@ -4015,19 +4077,9 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           ),
         ]),
         ],
-        const SizedBox(height: 16),
+        _group('FIND MUSIC'),
         _sectionLink(
-          title: 'Find music',
-          summary: 'DJs, sets, labels, TikTok',
-          open: _findOpen,
-          onTap: () => setState(() {
-            _findOpen = !_findOpen;
-            if (!_findOpen) _tiktokOpen = _makeOpen = _djOpen = _labelOpen = false;
-          }),
-        ),
-        if (_findOpen) ...[
-        const SizedBox(height: 6),
-        _sectionLink(
+          icon: Icons.album_outlined,
           title: 'Pick a DJ',
           summary: 'Every genre and sub-genre',
           opens: false,
@@ -4036,6 +4088,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 6),
         _sectionLink(
+          icon: Icons.music_video_outlined,
           title: 'TikTok',
           summary: 'Find tunes from posts',
           open: _tiktokOpen,
@@ -4049,6 +4102,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         ],
         const SizedBox(height: 6),
         _sectionLink(
+          icon: Icons.auto_awesome,
           title: 'Make a set',
           summary: '"1hr Burning Man set"',
           open: _makeOpen,
@@ -4060,6 +4114,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         ],
         const SizedBox(height: 6),
         _sectionLink(
+          icon: Ph.search,
           title: 'DJ',
           summary: 'Tracks a DJ would play',
           open: _djOpen,
@@ -4071,6 +4126,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         ],
         const SizedBox(height: 6),
         _sectionLink(
+          icon: Icons.local_offer_outlined,
           title: 'Record label',
           summary: 'Its artists and tracks',
           open: _labelOpen,
@@ -4080,7 +4136,15 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           const SizedBox(height: 10),
           _labelBox(),
         ],
-        ],
+        _group('YOUR MUSIC'),
+        _sectionLink(
+          icon: Ph.libraryMusic,
+          title: 'Library & playlists',
+          summary: 'Your tracks and saved sets',
+          open: false,
+          opens: false,
+          onTap: _showLibrary,
+        ),
         const SizedBox(height: 8),
       ],
     );
