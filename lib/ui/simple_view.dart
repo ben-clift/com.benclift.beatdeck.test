@@ -341,6 +341,9 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   final Set<String> _subOff = {}; // sub-genres switched off
   int _decade = 0; // 0 = any year, else the first year of the decade
   bool _bpmAny = true;
+
+  /// The mood wins: a set BPM is only used while no mood is chosen.
+  bool get _useBpm => !_bpmAny && _energy < 0;
   bool _fetchOn = true; // download new tracks from Soulseek as the set runs
   RangeValues _bpm = const RangeValues(120, 130);
   String _note = '';
@@ -1946,7 +1949,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   /// The picked genres that have nothing at the BPM you set (counting half and
   /// double time). Empty when all is well.
   List<String> _bpmClash() {
-    if (_bpmAny || _anyStyle) return const [];
+    if (!_useBpm || _anyStyle) return const [];
     final out = <String>[];
     for (final i in _picked) {
       var fits = false, known = false;
@@ -2344,7 +2347,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       // Any style: every genre that can be played at the wanted tempo. Bands
       // stay out, as they are not mixed with electronic music.
       if (_anyStyle) {
-        final want = !_bpmAny ? (_bpm.start, _bpm.end) : (_energy < 0 ? null : MoodScale.tempo(_energy, 115, 128));
+        final want = _useBpm ? (_bpm.start, _bpm.end) : (_energy < 0 ? null : MoodScale.tempo(_energy, 115, 128));
         final ranges = {
           for (final grp in genreGroups)
             for (final g in grp.$2) g.name: (g.min, g.max),
@@ -2417,7 +2420,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           }
         }
       }
-      if (!_bpmAny) {
+      if (_useBpm) {
         af.bpmMin = _bpm.start.roundToDouble();
         af.bpmMax = _bpm.end.roundToDouble();
       } else if (_energy >= 0) {
@@ -2522,8 +2525,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       if (dj.automixOn) {
         unawaited(SetPlaylist.start(
           SetPlaylist.nameFor(_anyStyle ? const ['Any style'] : [for (final v in vibes) v.label],
-              bpmLo: _bpmAny ? null : _bpm.start.round(),
-              bpmHi: _bpmAny ? null : _bpm.end.round(),
+              bpmLo: _useBpm ? _bpm.start.round() : null,
+              bpmHi: _useBpm ? _bpm.end.round() : null,
               decade: _decade,
               at: DateTime.now()),
           () => [
@@ -2535,13 +2538,13 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         ));
         unawaited(_suggestForSet(
             SetPlaylist.nameFor(_anyStyle ? const ['Any style'] : [for (final v in vibes) v.label],
-                bpmLo: _bpmAny ? null : _bpm.start.round(),
-                bpmHi: _bpmAny ? null : _bpm.end.round(),
+                bpmLo: _useBpm ? _bpm.start.round() : null,
+                bpmHi: _useBpm ? _bpm.end.round() : null,
                 decade: _decade,
                 at: DateTime.now()),
             genres,
-            _bpmAny ? null : _bpm.start,
-            _bpmAny ? null : _bpm.end));
+            _useBpm ? _bpm.start : null,
+            _useBpm ? _bpm.end : null));
       }
       if (dj.automixOn && req && hadMusic) {
         dj.armPlayNext();
@@ -3810,7 +3813,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     final b = <String>[];
     b.add(const ['Happy or sad', 'Sad', 'Moody', 'Bright', 'Happy'][_mood]);
     if (_vocal != 0) b.add(_vocal == 1 ? 'Vocal' : 'Instrumental');
-    if (!_bpmAny) b.add('${_bpm.start.round()}-${_bpm.end.round()} BPM');
+    if (_useBpm) b.add('${_bpm.start.round()}-${_bpm.end.round()} BPM');
     if (_decade != 0) b.add('${_decade}s');
     if (_energy < 0 && _intensity.round() > 0) b.add(const ['', 'Medium', 'High', 'Peak'][_intensity.round()]);
     if (_scene != 0) b.add(_scene == 1 ? 'Mainstream' : 'Underground');
@@ -3861,10 +3864,10 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
             ),
             child: Row(children: [
               Expanded(
-                child: Text('Your BPM ${_bpm.start.round()} to ${_bpm.end.round()} is setting the speed, not the mood.',
+                child: Text('The mood is setting the speed. Your BPM ${_bpm.start.round()} to ${_bpm.end.round()} is not used.',
                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
               ),
-              TextButton(onPressed: _starting ? null : () => setState(() => _bpmAny = true), child: const Text('Use mood')),
+              TextButton(onPressed: _starting ? null : () => setState(() => _energy = -1), child: const Text('Use BPM')),
             ]),
           ),
         if (MoodScale.asleep(_energy))
