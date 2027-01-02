@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:sidedeck/ui/track_links.dart';
 import 'package:sidedeck/ui/year_range.dart';
 import 'package:sidedeck/automix/mood_scale.dart';
 import 'package:sidedeck/ui/tidy_name.dart';
@@ -3652,6 +3653,13 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   void _onMenu(String v) {
     if (v.startsWith('m:')) _subMenu(v.substring(2));
     if (v == 'library') _showLibrary();
+    if (v == 'discogs') {
+      askDiscogsToken(context).then((saved) {
+        if (!saved || !mounted) return;
+        setState(() => _mapTurn++); // the map picks it up
+        _toast('Discogs added.');
+      });
+    }
     if (v == 'upload') _uploadDownloads();
     if (v == 'prepare') _prepareTracks();
     if (v == 'cleanup') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StorageCleanupPage(library: widget.library)));
@@ -3734,6 +3742,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                         _menuItem('look', Ph.brightness6, 'Appearance'),
                         _menuItem('projector', Icons.cast, 'Projector'),
                         _menuItem('m:storage', Ph.cloudUploadOutlined, 'Storage & Drive'),
+                        _menuItem('discogs', Icons.vpn_key_outlined, 'Add Discogs token'),
                         _menuItem('m:help', Icons.help_outline, 'Help & settings'),
                       ],
                     ),
