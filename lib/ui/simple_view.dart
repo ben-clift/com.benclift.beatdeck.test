@@ -3805,6 +3805,16 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           onTap: _showLibrary,
         ),
         const SizedBox(height: 10),
+        // The map gets its own big button: it is the quickest way to new music.
+        SizedBox(
+          height: 58,
+          child: FilledButton.tonalIcon(
+            onPressed: _artistMap,
+            icon: const Icon(Icons.hub_outlined, size: 26),
+            label: const Text('Artist map: find new music', style: TextStyle(fontSize: 18)),
+          ),
+        ),
+        const SizedBox(height: 10),
         ListenableBuilder(
           listenable: AutoFetch.instance,
           builder: (_, __) => !AutoFetch.instance.djMode
@@ -4015,7 +4025,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         const SizedBox(height: 16),
         _sectionLink(
           title: 'Find music',
-          summary: 'DJs, artists, labels, TikTok',
+          summary: 'DJs, sets, labels, TikTok',
           open: _findOpen,
           onTap: () => setState(() {
             _findOpen = !_findOpen;
@@ -4030,14 +4040,6 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           opens: false,
           open: false,
           onTap: _pickDj,
-        ),
-        const SizedBox(height: 6),
-        _sectionLink(
-          title: 'Artist map',
-          summary: 'Who sounds like who',
-          opens: false,
-          open: false,
-          onTap: _artistMap,
         ),
         const SizedBox(height: 6),
         _sectionLink(
