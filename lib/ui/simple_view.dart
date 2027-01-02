@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:sidedeck/ui/map_card.dart';
 import 'package:sidedeck/ui/tidy_name.dart';
 import 'package:sidedeck/automix/genre_drift.dart';
 import 'package:sidedeck/automix/genre_hold.dart';
@@ -3796,6 +3797,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       children: [
         if (widget.dj.automixOn) _miniPlayer(widget.dj),
         const SizedBox(height: 12),
+        ArtistMapCard(onTap: _artistMap),
+        const SizedBox(height: 12),
         _pickUpButton(),
         _sectionLink(
           title: 'Library & playlists',
@@ -3803,16 +3806,6 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           open: false,
           opens: false,
           onTap: _showLibrary,
-        ),
-        const SizedBox(height: 10),
-        // The map gets its own big button: it is the quickest way to new music.
-        SizedBox(
-          height: 58,
-          child: FilledButton.tonalIcon(
-            onPressed: _artistMap,
-            icon: const Icon(Icons.hub_outlined, size: 26),
-            label: const Text('Artist map: find new music', style: TextStyle(fontSize: 18)),
-          ),
         ),
         const SizedBox(height: 10),
         ListenableBuilder(
