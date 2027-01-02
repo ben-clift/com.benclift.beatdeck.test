@@ -265,7 +265,12 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     });
   }
 
+  /// The Booth panel is pulled up to the top, where the labels over the
+  /// visuals would sit on its buttons and track name.
+  bool _drawerUp = false;
+
   Widget _noteBadge() {
+    if (_drawerUp) return const SizedBox.shrink();
     String? t;
     final until = _noteUntil;
     if (_pressNote != null && until != null) {
@@ -4473,6 +4478,7 @@ Container(
     return LayoutBuilder(builder: (context, box) {
       final land = box.maxWidth > box.maxHeight;
       if (land) {
+        _drawerUp = false; // no panel in landscape
         // Landscape: only the visuals, with the track name and genre.
         return Stack(fit: StackFit.expand, children: [
           ClipRRect(borderRadius: BorderRadius.circular(5), child: visuals),
@@ -4510,9 +4516,16 @@ Container(
       // Portrait: visuals behind everything; a glass drawer slides up over them.
       return Stack(fit: StackFit.expand, children: [
         ClipRRect(borderRadius: BorderRadius.circular(5), child: visuals),
-        Positioned(left: 12, top: 12, child: chips),
-        Positioned(right: 8, top: 8, child: tune),
-        DraggableScrollableSheet(
+        // Visibility, not "if": the panel must keep its place in the list.
+        Positioned(left: 12, top: 12, child: Visibility(visible: !_drawerUp, child: chips)),
+        Positioned(right: 8, top: 8, child: Visibility(visible: !_drawerUp, child: tune)),
+        NotificationListener<DraggableScrollableNotification>(
+          onNotification: (n) {
+            final up = n.extent > 0.82;
+            if (up != _drawerUp) setState(() => _drawerUp = up);
+            return false;
+          },
+          child: DraggableScrollableSheet(
           initialChildSize: 0.44,
           minChildSize: 0.26,
           maxChildSize: 0.94,
@@ -4563,6 +4576,7 @@ Container(
               ),
             ),
           ),
+        ),
         ),
       ]);
     });
