@@ -122,7 +122,7 @@ class _PitchSheetState extends State<_PitchSheet> {
                   d.keylock
                       ? 'Key lock is on: the fader changes tempo only, the pitch stays the same.'
                       : 'Key lock is off: the pitch rises and falls with the speed, like a turntable.',
-                  style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
+                  style: TextStyle(fontSize: 13, color: SideDeckTheme.muted),
                 ),
               ],
             );

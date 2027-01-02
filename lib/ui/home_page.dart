@@ -392,7 +392,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 _dj.engineError!,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: Color(0xFFFFCDD2)),
+                style: const TextStyle(fontSize: 13, color: Color(0xFFFFCDD2)),
               ),
             ),
             IconButton(
@@ -466,7 +466,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 11,
+                        fontSize: 12,
                         color: d.loaded ? Colors.white : SideDeckTheme.muted,
                         shadows: const [
                           Shadow(color: Colors.black, blurRadius: 6),
@@ -599,7 +599,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           child: Text(
             'PITCH',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.6,
               color: accent,
@@ -629,7 +629,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           child: Text(
             'KEY LOCK',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.6,
               color: on ? Colors.black : accent,
@@ -659,7 +659,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           child: Text(
             'GRID',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.6,
               color: on ? Colors.black : accent,
@@ -709,7 +709,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           child: Text(
             label,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
           ),
         ),
       );
@@ -724,7 +724,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
               caption,
-              style: TextStyle(fontSize: 11, color: SideDeckTheme.muted),
+              style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
             ),
           ),
           right,
@@ -808,7 +808,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 Text(
                   'LOOP',
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.6,
                     color: d.loopEnabled ? Colors.black : accent,
@@ -864,7 +864,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 Text(
                   'SYNC',
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.6,
                     color: d.synced ? Colors.black : accent,
@@ -927,7 +927,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             Text(
               'NUDGE',
               style: TextStyle(
-                fontSize: 9,
+                fontSize: 11,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.6,
                 color: on ? accent : SideDeckTheme.muted,

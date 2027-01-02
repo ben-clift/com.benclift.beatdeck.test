@@ -64,7 +64,7 @@ class _MyTracksPageState extends State<MyTracksPage> {
         content: SizedBox(
           width: double.maxFinite,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(intro, style: const TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+            Text(intro, style: const TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
             const SizedBox(height: 8),
             Flexible(
               child: TextField(
@@ -332,7 +332,7 @@ class _MyTracksPageState extends State<MyTracksPage> {
                   child: Text(
                     '${list.length} tracks · $labels labels · $direct direct links'
                     '${_finding ? ' · checking $_progress' : ''}',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF8A857C)),
+                    style: const TextStyle(fontSize: 13, color: Color(0xFFB4B0A8)),
                   ),
                 ),
                 TextButton.icon(

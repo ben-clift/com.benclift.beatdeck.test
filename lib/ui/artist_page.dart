@@ -299,7 +299,7 @@ class _ArtistPageState extends State<ArtistPage> {
         ]),
         if (_dur > 0)
           Row(children: [
-            Text(_time(_pos ~/ 1000), style: TextStyle(color: t.muted, fontSize: 12)),
+            Text(_time(_pos ~/ 1000), style: TextStyle(color: t.muted, fontSize: 13)),
             Expanded(
               child: Slider(
                 value: _pos.clamp(0, _dur).toDouble(),
@@ -308,7 +308,7 @@ class _ArtistPageState extends State<ArtistPage> {
                 onChangeEnd: (v) => _player.invokeMethod<void>('seek', {'ms': v.round()}).catchError((_) {}),
               ),
             ),
-            Text(_time(_dur ~/ 1000), style: TextStyle(color: t.muted, fontSize: 12)),
+            Text(_time(_dur ~/ 1000), style: TextStyle(color: t.muted, fontSize: 13)),
           ]),
       ]),
     );

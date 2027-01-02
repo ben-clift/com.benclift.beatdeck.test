@@ -250,7 +250,7 @@ class _LibraryOverlayState extends State<LibraryOverlay> {
                       Text(t.path.split(RegExp(r'[\\/]')).last,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12)),
+                          style: const TextStyle(fontSize: 13)),
                   ],
                 ),
               ),
@@ -746,7 +746,7 @@ Row(
                         ('Slow 60-100', 60.0, 100.0),
                       ])
                         ActionChip(
-                          label: Text(r.$1, style: const TextStyle(fontSize: 12)),
+                          label: Text(r.$1, style: const TextStyle(fontSize: 13)),
                           onPressed: () {
                             lib.setFilters(bpmMin: r.$2, bpmMax: r.$3);
                             setSheet(() {});
@@ -754,7 +754,7 @@ Row(
                         ),
                       if (bpmOn)
                         ActionChip(
-                          label: const Text('Any tempo', style: TextStyle(fontSize: 12)),
+                          label: const Text('Any tempo', style: TextStyle(fontSize: 13)),
                           onPressed: () {
                             lib.setFilters(clearBpm: true);
                             setSheet(() {});
@@ -769,7 +769,7 @@ Row(
                     children: [
                       for (final n in const [3, 2, 1, 0])
                         FilterChip(
-                          label: Text(n == 0 ? 'No stars' : '★' * n, style: const TextStyle(fontSize: 12)),
+                          label: Text(n == 0 ? 'No stars' : '★' * n, style: const TextStyle(fontSize: 13)),
                           selected: lib.starFilter.contains(n),
                           onSelected: (_) {
                             lib.toggleStarFilter(n);
@@ -785,7 +785,7 @@ Row(
                     children: [
                       for (final d in const [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020])
                         FilterChip(
-                          label: Text('${d}s', style: const TextStyle(fontSize: 12)),
+                          label: Text('${d}s', style: const TextStyle(fontSize: 13)),
                           selected: lib.decades.contains(d),
                           onSelected: (_) {
                             lib.toggleDecade(d);
@@ -793,7 +793,7 @@ Row(
                           },
                         ),
                       FilterChip(
-                        label: const Text('Unknown', style: TextStyle(fontSize: 12)),
+                        label: const Text('Unknown', style: TextStyle(fontSize: 13)),
                         selected: lib.decades.contains(0),
                         onSelected: (_) {
                           lib.toggleDecade(0);
@@ -810,7 +810,7 @@ Row(
                       children: [
                         for (final g in lib.genres.take(24))
                           ChoiceChip(
-                            label: Text('${g.$1} (${g.$2})', style: const TextStyle(fontSize: 12)),
+                            label: Text('${g.$1} (${g.$2})', style: const TextStyle(fontSize: 13)),
                             selected: lib.genreFilter.toLowerCase() == g.$1.toLowerCase(),
                             onSelected: (_) {
                               lib.setGenre(g.$1);
@@ -826,7 +826,7 @@ Row(
                     spacing: 6,
                     children: [
                       ChoiceChip(
-                        label: const Text('Any', style: TextStyle(fontSize: 12)),
+                        label: const Text('Any', style: TextStyle(fontSize: 13)),
                         selected: lib.keyDeck < 0,
                         onSelected: (_) {
                           lib.setFilters(keyDeck: -1);
@@ -836,7 +836,7 @@ Row(
                       for (var i = 0; i < 2; i++)
                         ChoiceChip(
                           label: Text('Mixes with deck ${i + 1}',
-                              style: const TextStyle(fontSize: 12)),
+                              style: const TextStyle(fontSize: 13)),
                           selected: lib.keyDeck == i,
                           onSelected: (_) {
                             lib.setFilters(keyDeck: i);
@@ -864,7 +864,7 @@ Row(
                     },
                   ),
                   Text('${lib.organised.length} of ${lib.tracks.length} tracks shown',
-                      style: TextStyle(fontSize: 12, color: SideDeckTheme.muted)),
+                      style: TextStyle(fontSize: 13, color: SideDeckTheme.muted)),
                 ],
               ),
             ),
@@ -903,10 +903,10 @@ Row(
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Text('Genre now: ${t.genre.isEmpty ? 'not set' : t.genre}',
-                      style: const TextStyle(fontSize: 12)),
+                      style: const TextStyle(fontSize: 13)),
                   if (asked.isNotEmpty)
                     Text('Downloaded while looking for: $asked',
-                        style: TextStyle(fontSize: 12, color: SideDeckTheme.muted)),
+                        style: TextStyle(fontSize: 13, color: SideDeckTheme.muted)),
                   const SizedBox(height: 10),
                   TextField(
                     controller: typed,
@@ -956,7 +956,7 @@ Row(
               Text(tidyName(t.title, artist: t.artist), maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               if (t.artist.isNotEmpty)
-                Text(t.artist, style: TextStyle(fontSize: 12, color: SideDeckTheme.muted)),
+                Text(t.artist, style: TextStyle(fontSize: 13, color: SideDeckTheme.muted)),
               const SizedBox(height: 14),
               FilledButton.icon(
                 onPressed: () async {
@@ -974,7 +974,7 @@ Row(
               const SizedBox(height: 4),
               Text(
                 'Keeps the file, puts it in the playlist "Backup tracks" and takes it out of automix for now.',
-                style: TextStyle(fontSize: 11, color: SideDeckTheme.muted),
+                style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
               ),
               const SizedBox(height: 14),
               FilledButton.icon(
@@ -989,7 +989,7 @@ Row(
               const SizedBox(height: 4),
               Text(
                 'Removes the file from this phone and your library. Automix will not pick it and auto-fetch will not look for it.',
-                style: TextStyle(fontSize: 11, color: SideDeckTheme.muted),
+                style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
               ),
             ],
           ),
@@ -1063,7 +1063,7 @@ Row(
       line,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(color: SideDeckTheme.muted, fontSize: 12),
+      style: TextStyle(color: SideDeckTheme.muted, fontSize: 13),
     );
   }
 
@@ -1101,7 +1101,7 @@ Row(
           if (durationSec > 0 || hasKey)
             Text.rich(
               TextSpan(
-                style: TextStyle(color: SideDeckTheme.muted, fontSize: 11),
+                style: TextStyle(color: SideDeckTheme.muted, fontSize: 12),
                 children: [
                   if (durationSec > 0) TextSpan(text: formatDuration(durationSec)),
                   if (durationSec > 0 && hasKey) const TextSpan(text: '  '),
@@ -1155,7 +1155,7 @@ Row(
         lib.error!,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+        style: const TextStyle(color: Colors.redAccent, fontSize: 13),
       );
     }
     if (lib.analyzing) {
@@ -1172,7 +1172,7 @@ Row(
             '${lib.analyzingPath == null ? '' : ' — ${p.basename(lib.analyzingPath!)}'}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: SideDeckTheme.muted),
+            style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
           ),
         ],
       );
@@ -1191,7 +1191,7 @@ Row(
             '${widget.dj.loadingDeck == 0 ? 'A' : 'B'}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: SideDeckTheme.muted),
+            style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
           ),
         ),
       ],
@@ -1280,7 +1280,7 @@ Row(
                             children: [
                               Text((genre ?? '').isEmpty ? 'set genre' : genre!,
                                   style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       color: (genre ?? '').isEmpty
                                           ? SideDeckTheme.muted
                                           : const Color(0xFFFF9F1C))),
@@ -1402,7 +1402,7 @@ Row(
           ),
           Text(
             '$count tracks',
-            style: TextStyle(color: SideDeckTheme.muted, fontSize: 12),
+            style: TextStyle(color: SideDeckTheme.muted, fontSize: 13),
           ),
         ],
       ),
@@ -1439,7 +1439,7 @@ Row(
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: SideDeckTheme.muted, fontSize: 12),
+                  style: TextStyle(color: SideDeckTheme.muted, fontSize: 13),
                 ),
           trailing: Icon(Ph.chevronRight, size: 20, color: SideDeckTheme.muted),
           onTap: () => _openRemotePlaylist(pl),

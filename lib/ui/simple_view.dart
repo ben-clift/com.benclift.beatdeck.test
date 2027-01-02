@@ -998,7 +998,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           ),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Text('Tap a track to play it.', style: TextStyle(color: Color(0xFF8A857C))),
+            child: Text('Tap a track to play it.', style: TextStyle(color: Color(0xFFB4B0A8))),
           ),
           Padding(
             padding: const EdgeInsets.all(8),
@@ -1205,7 +1205,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       const Text('Import a playlist', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       const SizedBox(height: 4),
       const Text('Open it, tap Share, Copy link, then come back. Then pick a track to play.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+          style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
       Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
@@ -1399,7 +1399,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       ),
       const SizedBox(height: 4),
       const Text('New name? Just choose one: it is created the first time you sign in.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+          style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
       const SizedBox(height: 12),
       SizedBox(
         height: 52,
@@ -2138,7 +2138,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       const SizedBox(height: 8),
       if (running) ...[
         RequestFilters(genre: _reqGenre, bpm: _reqBpm, moods: _reqMoods),
-        const Text('Tap Play this next to get one track like this. Used when artist and track are empty.', style: TextStyle(fontSize: 12)),
+        const Text('Tap Play this next to get one track like this. Used when artist and track are empty.', style: TextStyle(fontSize: 13)),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(
           onPressed: _requestNow,
@@ -2713,7 +2713,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('Library (${shown.length}${shown.length == all.length ? '' : ' of ${all.length}'})',
                           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                      Text('swipe right to delete · hold to cue next', style: TextStyle(fontSize: 11, color: _dim)),
+                      Text('swipe right to delete · hold to cue next', style: TextStyle(fontSize: 12, color: _dim)),
                     ]),
                   ),
                     ]),
@@ -3387,13 +3387,13 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
               const SizedBox(height: 6),
               TextField(controller: code, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Code', isDense: true), onChanged: (v) => ms.pin = v),
               const SizedBox(height: 6),
-              Text('Tracks stay on the Mac and stream when they are about to play (keep the Terminal window open). Recent ones stay on the phone up to ${StorageGuard.maxGb.round()} GB, and ${StorageGuard.reserveGb.round()} GB of phone space is always kept free.', style: TextStyle(fontSize: 12, color: _dim)),
+              Text('Tracks stay on the Mac and stream when they are about to play (keep the Terminal window open). Recent ones stay on the phone up to ${StorageGuard.maxGb.round()} GB, and ${StorageGuard.reserveGb.round()} GB of phone space is always kept free.', style: TextStyle(fontSize: 13, color: _dim)),
               const SizedBox(height: 10),
               if (ms.status.isNotEmpty) Text(ms.status, style: TextStyle(color: SideDeckTheme.accentA)),
               if (ms.running && ms.total > 0) ...[
                 const SizedBox(height: 6),
                 LinearProgressIndicator(value: (ms.done / ms.total).clamp(0.0, 1.0)),
-                Text('${ms.done} of ${ms.total} · 10 at a time', style: TextStyle(fontSize: 12, color: _dim)),
+                Text('${ms.done} of ${ms.total} · 10 at a time', style: TextStyle(fontSize: 13, color: _dim)),
               ],
             ]),
           ),
@@ -3623,7 +3623,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('NOW PLAYING', style: TextStyle(fontSize: 10, letterSpacing: 1.2, color: _dim)),
+                Text('NOW PLAYING', style: TextStyle(fontSize: 11.5, letterSpacing: 1.2, color: _dim)),
                 Text(d.loaded ? tidyName(d.title, artist: d.artist) : '…', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
               ]),
             ),
@@ -3704,7 +3704,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           ]),
         ),
         const Text('Chosen by each track\'s musical key: minor sounds sad, major sounds happy.',
-            style: TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+            style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
       ]),
     );
   }
@@ -3809,7 +3809,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
               ]),
             ),
               if (!_picked.any((i) => _vibes[i].genres.length > 1))
-                const Text('Nothing more to choose for this genre.', style: TextStyle(color: Color(0xFF8A857C))),
+                const Text('Nothing more to choose for this genre.', style: TextStyle(color: Color(0xFFB4B0A8))),
             ],
           ),
         ),
@@ -3908,12 +3908,12 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           ),
         ]),
         const Text('Mainstream: Traxsource and NME picks. Underground: Hardwax, Resident Advisor, Bandcamp and Discogs.',
-            style: TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+            style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
         const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Download new tracks', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          subtitle: const Text('Off: only your own music and Mac tracks play', style: TextStyle(fontSize: 12)),
+          subtitle: const Text('Off: only your own music and Mac tracks play', style: TextStyle(fontSize: 13)),
           value: _fetchOn,
           onChanged: _starting ? null : (v) => setState(() => _fetchOn = v),
         ),
@@ -4015,7 +4015,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         const Text(
           'The first track can take a minute on a new phone. Keep the app open.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: Color(0xFF8A857C)),
+          style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8)),
         ),
       ],
     );
@@ -4079,7 +4079,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(sub, maxLines: 1,
-                        style: TextStyle(fontFamily: SideDeckTheme.mono, fontSize: 11, color: SideDeckTheme.accentB)),
+                        style: TextStyle(fontFamily: SideDeckTheme.mono, fontSize: 12, color: SideDeckTheme.accentB)),
                   ),
               ]),
             ),
@@ -4130,7 +4130,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
             child: GestureDetector(
               onTap: () => dj.setRate(di, 1.0),
               child: Text('${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(1)}%',
-                  textAlign: TextAlign.right, style: TextStyle(fontFamily: SideDeckTheme.mono, fontSize: 12, color: _dim)),
+                  textAlign: TextAlign.right, style: TextStyle(fontFamily: SideDeckTheme.mono, fontSize: 13, color: _dim)),
             ),
           ),
         ]),
@@ -4185,7 +4185,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           Icon(Ph.insights, size: 12, color: SideDeckTheme.accentA),
           SizedBox(width: 4),
           Text('MY STYLE',
-              style: TextStyle(fontFamily: SideDeckTheme.label, fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 1, color: SideDeckTheme.accentA)),
+              style: TextStyle(fontFamily: SideDeckTheme.label, fontWeight: FontWeight.w700, fontSize: 13, letterSpacing: 1, color: SideDeckTheme.accentA)),
         ]),
       );
 
@@ -4200,7 +4200,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(color: const Color(0x22FFFFFF), borderRadius: BorderRadius.circular(3)),
       child: Text('FOUND ON ${text.toUpperCase()}',
-          style: TextStyle(fontFamily: SideDeckTheme.label, fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 1, color: _dim)),
+          style: TextStyle(fontFamily: SideDeckTheme.label, fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 1, color: _dim)),
     );
   }
 
@@ -4255,7 +4255,7 @@ Container(
             ])),
             const Divider(height: 24, color: Color(0xFF2E2E33)),
             Row(children: [
-              Text('Next up  ·  tap: blend in  ·  swipe left: remove', style: TextStyle(color: _dim, fontSize: 12)),
+              Text('Next up  ·  tap: blend in  ·  swipe left: remove', style: TextStyle(color: _dim, fontSize: 13)),
               const Spacer(),
               Text('${upcoming.length.clamp(0, _ahead)} of $_ahead ready',
                   style: TextStyle(color: upcoming.length >= _ahead ? _green : _dim, fontWeight: FontWeight.w700)),
@@ -4294,13 +4294,13 @@ Container(
                             if (_nameOf(upcoming[i]).artist.isNotEmpty)
                               Text(_nameOf(upcoming[i]).artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _dim, fontSize: 13)),
                             if (dj.queueInfo(upcoming[i]).isNotEmpty)
-                              Text(dj.queueInfo(upcoming[i]), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: SideDeckTheme.accentB, fontSize: 12)),
+                              Text(dj.queueInfo(upcoming[i]), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: SideDeckTheme.accentB, fontSize: 13)),
                             Wrap(spacing: 6, children: [
                               _srcTag(upcoming[i]),
                               if (AutoFetch.instance.isStyle(upcoming[i])) _styleTag(),
                             ]),
                             if (_unknownKind(dj, upcoming[i]))
-                              const Text('Genre unknown. Tap to play it', style: TextStyle(color: Color(0xFFFFC83D), fontSize: 12)),
+                              const Text('Genre unknown. Tap to play it', style: TextStyle(color: Color(0xFFFFC83D), fontSize: 13)),
                           ]),
                         ),
                       ])))
@@ -4391,7 +4391,7 @@ Container(
     return Column(mainAxisSize: MainAxisSize.min, children: [
       orb,
       const SizedBox(height: 3),
-      Text(label.toUpperCase(), style: TextStyle(fontSize: 10, letterSpacing: 0.8, color: sel ? SideDeckTheme.accentA : _dim)),
+      Text(label.toUpperCase(), style: TextStyle(fontSize: 11.5, letterSpacing: 0.8, color: sel ? SideDeckTheme.accentA : _dim)),
     ]);
   }
 
@@ -4473,7 +4473,7 @@ Container(
     final title = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(d.loaded ? tidyName(d.title, artist: d.artist) : '…', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       if (d.artist.isNotEmpty) Text(d.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: _dim)),
-      Text('${_mmss(d.position)} / ${_mmss(d.duration)}', style: TextStyle(fontSize: 12, color: _dim)),
+      Text('${_mmss(d.position)} / ${_mmss(d.duration)}', style: TextStyle(fontSize: 13, color: _dim)),
     ]);
 
     return LayoutBuilder(builder: (context, box) {
@@ -4586,7 +4586,7 @@ Container(
   Widget _chip(String t) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(5)),
-        child: Text(t, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+        child: Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
       );
 }
 
@@ -4865,7 +4865,7 @@ class _MixBoxState extends State<_MixBox> {
       Wrap(spacing: 8, children: [
         for (final a in FlowArc.values) ChoiceChip(label: Text(a.label), selected: m.arc == a, onSelected: (_) => _chg(() => m.arc = a)),
       ]),
-      Text(m.arc.blurb, style: const TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+      Text(m.arc.blurb, style: const TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
       const SizedBox(height: 8),
       const Text('Set length', style: TextStyle(fontWeight: FontWeight.w700)),
       Wrap(spacing: 8, children: [
@@ -4895,13 +4895,13 @@ class _MixBoxState extends State<_MixBox> {
           onChanged: (v) => _chg(() => m.length = v.roundToDouble()),
         ),
       Text(m.arc == FlowArc.off ? 'Length shapes the set once a set style is picked.' : 'The set style is spread over ${_hm(m.length)}. Music carries on after that.',
-          style: const TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+          style: const TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
       const SizedBox(height: 8),
       const Text('Transition style', style: TextStyle(fontWeight: FontWeight.w700)),
       Wrap(spacing: 8, children: [
         for (final t in TransitionStyle.values) ChoiceChip(label: Text(t.label), selected: m.style == t, onSelected: (_) => _chg(() => m.style = t)),
       ]),
-      Text(m.style.blurb, style: const TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+      Text(m.style.blurb, style: const TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
       const Divider(),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
@@ -4926,7 +4926,7 @@ class _MixBoxState extends State<_MixBox> {
         onChanged: (v) => setState(() => dj.setAutoFxLevel(v.round())),
       ),
       const Text('1-3 filter only · 4-6 adds echo and reverb · 7-10 adds spiral, roll and build-ups',
-          style: TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+          style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Auto key match', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -4957,7 +4957,7 @@ class _MixBoxState extends State<_MixBox> {
           },
         ),
       const Text('Up or down one key (semitone) per press; tap the middle to reset. Tempo stays the same.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+          style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
       const Divider(),
       SizedBox(height: 70, child: CustomPaint(painter: _MixPainter(m.blend > 0 ? math.max(m.blend, m.fade) : m.fade, m.offset))),
       const SizedBox(height: 8),
@@ -4966,7 +4966,7 @@ class _MixBoxState extends State<_MixBox> {
       Text(m.blend == 0 ? 'Blend length: auto (matches the mix-out time)' : 'Blend length: ${m.blend.round()} s', style: const TextStyle(fontWeight: FontWeight.w700)),
       Slider(value: m.blend, min: 0, max: 90, divisions: 45, label: m.blend == 0 ? 'Auto' : '${m.blend.round()} s', onChanged: (v) => _chg(() => m.blend = v)),
       const Text('How long the two tracks overlap. Short is a quick swap, long is a slow blend. Fast and slow tempos may still shorten it.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+          style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
       const SizedBox(height: 4),
       Text('Mix in: next track comes in ${m.offset.round()} s from its start', style: const TextStyle(fontWeight: FontWeight.w700)),
       Slider(value: m.offset, min: 0, max: 60, divisions: 30, label: '${m.offset.round()} s', onChanged: (v) => _chg(() => m.offset = v)),
@@ -4979,7 +4979,7 @@ class _MixBoxState extends State<_MixBox> {
       ]),
       const SizedBox(height: 4),
       const Text('Full tracks plays each one to its mix point. The others let it change early at a quiet spot once the track has played that long.',
-          style: TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+          style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
     ]);
   }
 }
@@ -5006,17 +5006,17 @@ class _MixPainter extends CustomPainter {
     // Where the music of the new track really starts (its own offset).
     c.drawRect(Rect.fromLTWH(x(inStart), 40, math.max(2, x(0)), 22), Paint()..color = const Color(0x00000000));
     final tp = TextPainter(
-      text: TextSpan(text: 'out', style: const TextStyle(color: Colors.white, fontSize: 11)),
+      text: TextSpan(text: 'out', style: const TextStyle(color: Colors.white, fontSize: 12)),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(c, const Offset(8, 9));
     final tp2 = TextPainter(
-      text: TextSpan(text: 'mix ${fade.round()} s', style: const TextStyle(color: Colors.black, fontSize: 11, fontWeight: FontWeight.w700)),
+      text: TextSpan(text: 'mix ${fade.round()} s', style: const TextStyle(color: Colors.black, fontSize: 12, fontWeight: FontWeight.w700)),
       textDirection: TextDirection.ltr,
     )..layout();
     if (x(fade) > tp2.width + 8) tp2.paint(c, Offset(x(inStart) + 6, 9));
     final tp3 = TextPainter(
-      text: TextSpan(text: 'next track (in at ${offset.round()} s)', style: const TextStyle(color: Colors.black, fontSize: 11, fontWeight: FontWeight.w700)),
+      text: TextSpan(text: 'next track (in at ${offset.round()} s)', style: const TextStyle(color: Colors.black, fontSize: 12, fontWeight: FontWeight.w700)),
       textDirection: TextDirection.ltr,
     )..layout();
     tp3.paint(c, Offset(x(inStart) + 6, 45));
@@ -5129,7 +5129,7 @@ class _StyleBoxState extends State<_StyleBox> {
             valueListenable: st.lastNote,
             builder: (_, v, __) => Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('Last pick: $v', style: const TextStyle(fontSize: 13, color: Color(0xFF8A857C))),
+              child: Text('Last pick: $v', style: const TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
             ),
           ),
         ]),

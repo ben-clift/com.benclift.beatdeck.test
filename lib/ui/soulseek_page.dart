@@ -169,7 +169,7 @@ class _SoulseekPageState extends State<SoulseekPage> {
         const SizedBox(height: 20),
         Text(
           'Your password is saved on this phone only.',
-          style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
+          style: TextStyle(fontSize: 13, color: SideDeckTheme.muted),
         ),
       ],
     );
@@ -257,11 +257,11 @@ class _SoulseekPageState extends State<SoulseekPage> {
               'Saving to ${SlskSetup.dirFor(widget.library)}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12),
+              style: const TextStyle(fontSize: 13),
             ),
             subtitle: const Text(
               'Finished downloads are added to your library automatically.',
-              style: TextStyle(fontSize: 11),
+              style: TextStyle(fontSize: 12),
             ),
             trailing: TextButton(
               onPressed: () async {
@@ -325,7 +325,7 @@ class _SoulseekPageState extends State<SoulseekPage> {
                                 '${af.endless ? '  ·  keeps going' : '  ·  ${af.count} tracks'}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12),
+                        style: const TextStyle(fontSize: 13),
                       ),
                     ),
                     TextButton(
@@ -336,7 +336,7 @@ class _SoulseekPageState extends State<SoulseekPage> {
                 ),
                     Row(
                       children: [
-                        const Text('Take tracks from:', style: TextStyle(fontSize: 12)),
+                        const Text('Take tracks from:', style: TextStyle(fontSize: 13)),
                         const SizedBox(width: 8),
                         FilterChip(
                           label: const Text('Hardwax'),
@@ -436,7 +436,7 @@ class _SoulseekPageState extends State<SoulseekPage> {
                 : (hidden > 0
                     ? '$hidden hidden: formats or files the decks cannot play'
                     : 'Only files the decks can play are shown'),
-            style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
+            style: TextStyle(fontSize: 13, color: SideDeckTheme.muted),
           ),
           trailing: Switch(
             value: _showAll,
@@ -478,7 +478,7 @@ class _SoulseekPageState extends State<SoulseekPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                   color: const Color(0xFF2E7D32),
                   child: Text(fit,
-                      style: const TextStyle(fontSize: 11, color: Colors.white)),
+                      style: const TextStyle(fontSize: 12, color: Colors.white)),
                 ),
           title: Text(r.fileName, maxLines: 2, overflow: TextOverflow.ellipsis),
           subtitle: Text(

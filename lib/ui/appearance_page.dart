@@ -173,7 +173,7 @@ class AppearancePage extends StatelessWidget {
                 Slider(value: hsv.value, min: 0, max: 1, onChanged: (v) => set(hsv.withValue(v))),
                 if (limited)
                   const Text('Very light colours are not allowed here, so the text stays easy to read.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+                      style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final sw in const [

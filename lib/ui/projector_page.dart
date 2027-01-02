@@ -190,7 +190,7 @@ class _ProjectorPageState extends State<ProjectorPage> {
             const SizedBox(height: 4),
             const Text(
               'Full screen shows only the picture. Start screen mirroring or Cast from the phone\'s quick settings and the TV shows the same thing.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF8A857C)),
+              style: TextStyle(fontSize: 12, color: Color(0xFFB4B0A8)),
             ),
             _label('Projector position'),
             SwitchListTile(
@@ -266,7 +266,7 @@ class _ProjectorPageState extends State<ProjectorPage> {
             const SizedBox(height: 16),
             const Text(
               'The picture reacts to the music that is playing. Start the music from the first page for the best result.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF8A857C)),
+              style: TextStyle(fontSize: 12, color: Color(0xFFB4B0A8)),
             ),
           ]);
         },

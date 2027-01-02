@@ -46,7 +46,7 @@ class _GenreGlossaryPageState extends State<GenreGlossaryPage> {
             padding: EdgeInsets.fromLTRB(14, 4, 14, 6),
             child: Text(
               'The numbers are the usual speed in beats per minute (BPM). They are typical, not strict.',
-              style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
+              style: TextStyle(fontSize: 13, color: SideDeckTheme.muted),
             ),
           ),
           Expanded(

@@ -264,7 +264,7 @@ class _SuggestPageState extends State<SuggestPage> {
                           'match, then carries on from that one, each as soon as '
                           'the last has finished. Only fetch music you have the '
                           'right to have.',
-                          style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
+                          style: TextStyle(fontSize: 13, color: SideDeckTheme.muted),
                         ),
                         Row(
                           children: [
@@ -306,13 +306,13 @@ class _SuggestPageState extends State<SuggestPage> {
                                 af.status.isEmpty
                                     ? ''
                                     : '${af.status}  (${af.fetched}/${af.limit})',
-                                style: const TextStyle(fontSize: 12),
+                                style: const TextStyle(fontSize: 13),
                               ),
                             ),
                           ],
                         ),
                         for (final l in af.log)
-                          Text('✓ $l', style: const TextStyle(fontSize: 12)),
+                          Text('✓ $l', style: const TextStyle(fontSize: 13)),
                       ],
                     ),
                   );
@@ -339,7 +339,7 @@ class _SuggestPageState extends State<SuggestPage> {
                   'Tempo is checked before you download. The key is only known '
                   'once the file is in, so Soulseek results are marked when the '
                   'file name shows a key that fits.',
-                  style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
+                  style: TextStyle(fontSize: 13, color: SideDeckTheme.muted),
                 ),
               ),
               for (final s in online)

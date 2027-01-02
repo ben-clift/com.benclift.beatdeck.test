@@ -325,7 +325,7 @@ class MilkdropPaceControls extends StatelessWidget {
       Text('Motion speed: ${(m.speed * 100).round()}%', style: const TextStyle(fontWeight: FontWeight.w700)),
       Slider(value: m.speed, min: 0.1, max: 1, onChanged: (v) => m.set(speedV: v)),
       Text('Change blend: ${m.fade}s', style: const TextStyle(fontWeight: FontWeight.w700)),
-      const Text('How long one picture takes to melt into the next', style: TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+      const Text('How long one picture takes to melt into the next', style: TextStyle(fontSize: 12, color: Color(0xFFB4B0A8))),
       Slider(value: m.fade.toDouble(), min: 2, max: 30, divisions: 28, onChanged: (v) => m.set(fadeV: v.round())),
       const Text('Change picture every', style: TextStyle(fontWeight: FontWeight.w700)),
       Wrap(spacing: 8, children: [
@@ -334,7 +334,7 @@ class MilkdropPaceControls extends StatelessWidget {
       const SizedBox(height: 8),
       const Text('Random: a new value at every change', style: TextStyle(fontWeight: FontWeight.w700)),
       const Text('Picks between the lowest setting and the slider each time the picture changes. "Random" above picks the time too (10 s to 5 min).',
-          style: TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+          style: TextStyle(fontSize: 12, color: Color(0xFFB4B0A8))),
       Wrap(spacing: 8, children: [
         FilterChip(label: const Text('Intensity'), selected: m.randIntensity, onSelected: (v) => m.set(randIntensityV: v)),
         FilterChip(label: const Text('Motion speed'), selected: m.randSpeed, onSelected: (v) => m.set(randSpeedV: v)),

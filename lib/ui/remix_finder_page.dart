@@ -201,7 +201,7 @@ class _RemixFinderPageState extends State<RemixFinderPage> {
                   alignment: Alignment.centerLeft,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Text(_status, style: TextStyle(fontSize: 12, color: SideDeckTheme.muted)),
+                    child: Text(_status, style: TextStyle(fontSize: 13, color: SideDeckTheme.muted)),
                   ),
                 ),
               ],

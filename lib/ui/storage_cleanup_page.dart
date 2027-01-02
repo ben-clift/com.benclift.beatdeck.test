@@ -148,7 +148,7 @@ class _StorageCleanupPageState extends State<StorageCleanupPage> {
                     'Rules: house music only, 120 to 140 BPM. Only the downloads folder is checked, and starred tracks are always kept.\n'
                     '${_items.length} tracks break the rules (${_mb(_items.fold<int>(0, (a, i) => a + i.bytes))}). '
                     '$_kept fit the rules, $_starred starred kept, $_unknown have no genre or tempo yet so are kept.',
-                    style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
+                    style: TextStyle(fontSize: 13, color: SideDeckTheme.muted),
                   ),
                 ),
                 if (widget.library.unanalyzedCount > 0)

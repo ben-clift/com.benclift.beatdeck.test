@@ -182,14 +182,14 @@ class _GenrePickerState extends State<GenrePicker> {
             const SizedBox(width: 10),
             Expanded(
               child: Text('Fetches your ticked genres and mixes the first match in.',
-                  style: TextStyle(fontSize: 11, color: SideDeckTheme.muted)),
+                  style: TextStyle(fontSize: 12, color: SideDeckTheme.muted)),
             ),
           ],
         ),
         const SizedBox(height: 8),
         Row(
           children: [
-            const Text('Search Soulseek', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            const Text('Search Soulseek', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
             const Spacer(),
             TextButton.icon(
               onPressed: () => Navigator.of(context).push(
@@ -200,7 +200,7 @@ class _GenrePickerState extends State<GenrePicker> {
             ),
           ],
         ),
-        const Text('Find it on', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+        const Text('Find it on', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
         Wrap(
           spacing: 8,
           children: [
@@ -251,7 +251,7 @@ class _GenrePickerState extends State<GenrePicker> {
         ],
         const SizedBox(height: 8),
         Text('Tempo  ${_bpm.start.round()} to ${_bpm.end.round()} BPM',
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
         RangeSlider(
           values: _bpm,
           min: 70,
@@ -270,7 +270,7 @@ class _GenrePickerState extends State<GenrePicker> {
           dense: true,
           title: const Text('Use this tempo for every new track'),
           subtitle: const Text('Off: new tracks follow the tempo of what is playing',
-              style: TextStyle(fontSize: 11)),
+              style: TextStyle(fontSize: 12)),
           value: _af.tempoPinned,
           onChanged: (v) {
             _af.tempoPinned = v;
@@ -281,7 +281,7 @@ class _GenrePickerState extends State<GenrePicker> {
           },
         ),
         const SizedBox(height: 6),
-        const Text('Intensity', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+        const Text('Intensity', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
         Wrap(
           spacing: 8,
           children: [
@@ -302,12 +302,12 @@ class _GenrePickerState extends State<GenrePicker> {
           padding: EdgeInsets.only(top: 2),
           child: Text(
             'Higher intensity prefers faster tracks and turns down downloads that are quiet or sparse.',
-            style: TextStyle(fontSize: 11, color: SideDeckTheme.muted),
+            style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
           ),
         ),
         Text(
           'Genres that fit ${_bpm.start.round()}-${_bpm.end.round()} BPM are lit.',
-          style: TextStyle(fontSize: 11, color: SideDeckTheme.muted),
+          style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
         ),
         TextButton.icon(
           icon: const Icon(Ph.helpOutline, size: 18),
@@ -329,7 +329,7 @@ class _GenrePickerState extends State<GenrePicker> {
                       child: Text.rich(TextSpan(children: [
                         TextSpan(text: '$g: ', style: const TextStyle(fontWeight: FontWeight.w700)),
                         TextSpan(text: genreGlossary[g]),
-                      ]), style: TextStyle(fontSize: 11, color: SideDeckTheme.muted)),
+                      ]), style: TextStyle(fontSize: 12, color: SideDeckTheme.muted)),
                     ),
               ],
             ),
@@ -344,7 +344,7 @@ class _GenrePickerState extends State<GenrePicker> {
                   c == 'All'
                       ? 'All genres'
                       : c,
-                  style: const TextStyle(fontSize: 12),
+                  style: const TextStyle(fontSize: 13),
                 ),
                 avatar: Icon(_openCats.contains(c) ? Ph.expandLess : Ph.expandMore, size: 16),
                 visualDensity: VisualDensity.compact,
@@ -360,7 +360,7 @@ class _GenrePickerState extends State<GenrePicker> {
         if (_openCats.isEmpty && _sel.isEmpty)
           Text(
             'Tap a group above to see its genres (house, techno, garage, breaks, dub, drum and bass, acid…).',
-            style: TextStyle(fontSize: 11, color: SideDeckTheme.muted),
+            style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
           ),
         Wrap(
           spacing: 6,
@@ -400,7 +400,7 @@ class _GenrePickerState extends State<GenrePicker> {
                 noSource
                     ? 'No shop ticked: only your own picks and Soulseek search are used.'
                     : (_af.status.isEmpty ? '' : _af.status),
-                style: TextStyle(fontSize: 11, color: SideDeckTheme.muted),
+                style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),

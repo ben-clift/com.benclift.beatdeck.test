@@ -337,7 +337,7 @@ class _ExportSheetState extends State<_ExportSheet> {
             child: Row(
               children: [
                 Text('BPM ${_bpm.start.round()} – ${_bpm.end.round()}',
-                    style: TextStyle(fontSize: 12, color: SideDeckTheme.muted)),
+                    style: TextStyle(fontSize: 13, color: SideDeckTheme.muted)),
                 Expanded(
                   child: RangeSlider(
                     values: _bpm,
@@ -358,7 +358,7 @@ class _ExportSheetState extends State<_ExportSheet> {
               alignment: Alignment.centerLeft,
               child: Text(
                 '${vis.length} tracks shown. Tap play to hear 30 seconds from one minute in.',
-                style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
+                style: TextStyle(fontSize: 13, color: SideDeckTheme.muted),
               ),
             ),
           ),

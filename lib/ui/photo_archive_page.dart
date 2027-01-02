@@ -259,7 +259,7 @@ class _PhotoArchivePageState extends State<PhotoArchivePage> {
               _loading
                   ? 'Searching…'
                   : (_error.isNotEmpty ? _error : '$_total pictures in this theme. ${_picked.length} ticked, room for $room more.'),
-              style: const TextStyle(color: Color(0xFF8A857C), fontSize: 13),
+              style: const TextStyle(color: Color(0xFFB4B0A8), fontSize: 13),
             ),
           ),
         ),
@@ -311,7 +311,7 @@ class _PhotoArchivePageState extends State<PhotoArchivePage> {
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: Text('Pictures: The Metropolitan Museum of Art, Open Access (public domain, CC0).',
-              style: TextStyle(color: Color(0xFF8A857C), fontSize: 11)),
+              style: TextStyle(color: Color(0xFFB4B0A8), fontSize: 12)),
         ),
       ]),
       bottomNavigationBar: _picked.isEmpty

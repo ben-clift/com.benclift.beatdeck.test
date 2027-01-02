@@ -68,7 +68,7 @@ class _DebugPageState extends State<DebugPage> {
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
                 child: Text(
                   'Saved to: ${log.filePath ?? 'not available'}',
-                  style: const TextStyle(fontSize: 10),
+                  style: const TextStyle(fontSize: 11.5),
                 ),
               ),
               Expanded(
@@ -82,7 +82,7 @@ class _DebugPageState extends State<DebugPage> {
                       child: SelectableText(
                         e.text,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: e.level == LogLevel.ok
                               ? const Color(0xFF3DDC57)
                               : (e.level == LogLevel.fail ? const Color(0xFFFF6B6B) : null),

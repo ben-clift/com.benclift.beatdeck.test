@@ -270,7 +270,7 @@ class _ImportSheetState extends State<_ImportSheet> {
             'Works for any service. Paste one "Artist - Title" per line, or pick '
             'a CSV file exported from your playlist (for example with Exportify '
             'for Spotify, or TuneMyMusic for Tidal and YouTube).',
-            style: TextStyle(color: SideDeckTheme.muted, fontSize: 12),
+            style: TextStyle(color: SideDeckTheme.muted, fontSize: 13),
           ),
           const SizedBox(height: 10),
           TextField(
@@ -314,7 +314,7 @@ class _ImportSheetState extends State<_ImportSheet> {
             'Paste a public Spotify playlist or album link, or a Beatport '
             'playlist or chart link. No keys or sign in. Then tap '
             '"Download all" on the list to queue every track from Soulseek.',
-            style: TextStyle(color: SideDeckTheme.muted, fontSize: 12),
+            style: TextStyle(color: SideDeckTheme.muted, fontSize: 13),
           ),
           const SizedBox(height: 10),
           TextField(
@@ -334,7 +334,7 @@ class _ImportSheetState extends State<_ImportSheet> {
         children: [
           Text(
             'Paste the link of a public Deezer playlist. No sign in needed.',
-            style: TextStyle(color: SideDeckTheme.muted, fontSize: 12),
+            style: TextStyle(color: SideDeckTheme.muted, fontSize: 13),
           ),
           const SizedBox(height: 10),
           TextField(
@@ -359,7 +359,7 @@ class _ImportSheetState extends State<_ImportSheet> {
             'developer.spotify.com, then paste its client id and secret here. '
             'Spotify sometimes refuses playlists it does not own; if so, use '
             'the CSV route on the first tab.',
-            style: TextStyle(color: SideDeckTheme.muted, fontSize: 12),
+            style: TextStyle(color: SideDeckTheme.muted, fontSize: 13),
           ),
           const SizedBox(height: 10),
           TextField(

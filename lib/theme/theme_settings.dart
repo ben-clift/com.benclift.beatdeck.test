@@ -17,12 +17,12 @@ class ThemeSettings extends ChangeNotifier {
   static final ThemeSettings instance = ThemeSettings._();
 
   static const presets = <ThemePreset>[
-    ThemePreset('Ember', Color(0xFF0D0D0F), Color(0xFF17171A), Color(0xFFFF5A2B), Color(0xFFE9DCB5), Color(0xFFEDEBE6), Color(0xFF8C8A85)),
-    ThemePreset('Ocean', Color(0xFF07131C), Color(0xFF0E2230), Color(0xFF2DB6FF), Color(0xFFBFE9FF), Color(0xFFE6F3FA), Color(0xFF7F9AAB)),
-    ThemePreset('Forest', Color(0xFF0A130D), Color(0xFF122419), Color(0xFF45D483), Color(0xFFD7EBC2), Color(0xFFE8F2E8), Color(0xFF86998B)),
-    ThemePreset('Violet', Color(0xFF120D1C), Color(0xFF1D1530), Color(0xFFB36BFF), Color(0xFFF1D9FF), Color(0xFFF0E8FA), Color(0xFF9A8FB0)),
-    ThemePreset('Sunset', Color(0xFF1A0D10), Color(0xFF2A1519), Color(0xFFFF7A59), Color(0xFFFFD08A), Color(0xFFFBEDE6), Color(0xFFB09088)),
-    ThemePreset('Mono', Color(0xFF0B0B0B), Color(0xFF181818), Color(0xFFFFFFFF), Color(0xFFBDBDBD), Color(0xFFEFEFEF), Color(0xFF8A8A8A)),
+    ThemePreset('Ember', Color(0xFF0D0D0F), Color(0xFF17171A), Color(0xFFFF5A2B), Color(0xFFE9DCB5), Color(0xFFEDEBE6), Color(0xFFB2B0AA)),
+    ThemePreset('Ocean', Color(0xFF07131C), Color(0xFF0E2230), Color(0xFF2DB6FF), Color(0xFFBFE9FF), Color(0xFFE6F3FA), Color(0xFFA9BECC)),
+    ThemePreset('Forest', Color(0xFF0A130D), Color(0xFF122419), Color(0xFF45D483), Color(0xFFD7EBC2), Color(0xFFE8F2E8), Color(0xFFADBEB1)),
+    ThemePreset('Violet', Color(0xFF120D1C), Color(0xFF1D1530), Color(0xFFB36BFF), Color(0xFFF1D9FF), Color(0xFFF0E8FA), Color(0xFFBFB5D0)),
+    ThemePreset('Sunset', Color(0xFF1A0D10), Color(0xFF2A1519), Color(0xFFFF7A59), Color(0xFFFFD08A), Color(0xFFFBEDE6), Color(0xFFCDB4AC)),
+    ThemePreset('Mono', Color(0xFF0B0B0B), Color(0xFF181818), Color(0xFFFFFFFF), Color(0xFFBDBDBD), Color(0xFFEFEFEF), Color(0xFFB4B4B4)),
   ];
 
   /// Backgrounds and boxes may not be very light, because the text would
@@ -85,6 +85,10 @@ class ThemeSettings extends ChangeNotifier {
       depth = (p.getInt('th_depth') ?? defaultDepth).clamp(0, 3);
       background = (p.getInt('th_bgstyle') ?? defaultBackground).clamp(0, 4);
       preset = p.getString('th_preset') ?? 'Ember';
+      // The named sets have a brighter grey now; a saved copy of the old one goes.
+      for (final t in presets) {
+        if (t.name == preset) muted = t.muted;
+      }
       // A light background that has just been darkened would leave dark text unreadable.
       if ((text.computeLuminance() - bg.computeLuminance()).abs() < 0.3) {
         text = presets[0].text;

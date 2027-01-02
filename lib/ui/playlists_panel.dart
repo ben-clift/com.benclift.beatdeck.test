@@ -443,7 +443,7 @@ class _PlaylistsPanelState extends State<PlaylistsPanel> {
                       ? 'Track ${dj.automixIndex + 1} of ${dj.automixQueueLength}'
                       : (status ?? 'Fades tracks together on the beat'),
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: SideDeckTheme.muted,
                   ),
                 ),
@@ -452,7 +452,7 @@ class _PlaylistsPanelState extends State<PlaylistsPanel> {
           ),
           Row(
             children: [
-              const Text('Fade', style: TextStyle(fontSize: 12)),
+              const Text('Fade', style: TextStyle(fontSize: 13)),
               Expanded(
                 child: Slider(
                   value: _fade,
@@ -463,7 +463,7 @@ class _PlaylistsPanelState extends State<PlaylistsPanel> {
                   onChanged: on ? null : (v) => setState(() => _fade = v),
                 ),
               ),
-              Text('${_fade.round()} s', style: const TextStyle(fontSize: 12)),
+              Text('${_fade.round()} s', style: const TextStyle(fontSize: 13)),
             ],
           ),
         ],

@@ -315,7 +315,7 @@ class _PhotoGalleryPageState extends State<PhotoGalleryPage> {
           Expanded(
             child: Text(
               '${_picked.length} ticked, room for $room more. Tap a photo to tick it.',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF8A857C)),
+              style: const TextStyle(fontSize: 13, color: Color(0xFFB4B0A8)),
             ),
           ),
           if (_picked.isNotEmpty) TextButton(onPressed: () => setState(_picked.clear), child: const Text('Clear ticks')),
@@ -466,7 +466,7 @@ class _MilkdropPhotoControlsState extends State<MilkdropPhotoControls> {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('Your photos', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
           Text(n == 0 ? 'None yet. They melt slowly into the picture.' : '$n photo${n == 1 ? '' : 's'} (up to ${MilkdropPhotos.maxPhotos})',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+              style: const TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
           const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: n >= MilkdropPhotos.maxPhotos ? null : _gallery,

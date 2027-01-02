@@ -245,7 +245,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
               'searches Soulseek, downloads the best match into your library, '
               'then moves straight on to the next. Only fetch music you have '
               'the right to have.',
-              style: TextStyle(color: SideDeckTheme.muted, fontSize: 12),
+              style: TextStyle(color: SideDeckTheme.muted, fontSize: 13),
             ),
             const SizedBox(height: 12),
             SegmentedButton<String>(
@@ -266,7 +266,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
               Text(
                 'Every Traxsource genre Top 100, read once a week and kept on the phone. '
                 'Names, genre and tempo only. AUTO fetches them in random order.',
-                style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
+                style: TextStyle(fontSize: 13, color: SideDeckTheme.muted),
               ),
             if (_source == 'chart') ...[
               Text(
@@ -275,7 +275,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
                         'genres. Pick a tag.'
                     : 'The most played tracks of a genre right now, from Deezer\'s '
                         'charts. Dance and Electro are the dance floor ones.',
-                style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
+                style: TextStyle(fontSize: 13, color: SideDeckTheme.muted),
               ),
               const SizedBox(height: 6),
               if (_hardwax)
@@ -311,7 +311,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Text(_loadError!,
-                      style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+                      style: const TextStyle(fontSize: 13, color: Colors.redAccent)),
                 ),
               // Hardwax has its own genres (the tags above); the Deezer
               // filters below do not apply to it.
@@ -320,7 +320,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Classics, before 1960'),
                 subtitle: const Text('Old records by decade. Tempo is not used.',
-                    style: TextStyle(fontSize: 12)),
+                    style: TextStyle(fontSize: 13)),
                 value: _classics,
                 onChanged: (v) {
                   setState(() {
@@ -360,7 +360,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Underground'),
                 subtitle: const Text('Less-played tracks, not the big hits',
-                    style: TextStyle(fontSize: 12)),
+                    style: TextStyle(fontSize: 13)),
                 value: _underground,
                 onChanged: (v) {
                   setState(() {
@@ -386,7 +386,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
                   _yearFilter
                       ? '${_years.start.round()} to ${_years.end.round()}'
                       : 'Off: any year',
-                  style: const TextStyle(fontSize: 12),
+                  style: const TextStyle(fontSize: 13),
                 ),
                 value: _yearFilter,
                 onChanged: (v) => setState(() => _yearFilter = v),
@@ -450,7 +450,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
                 ),
               if (!_loadingTracks && _loadedFor >= 0 && _tracks.isEmpty)
                 Text('No new tracks left for this chart and tempo this session.',
-                    style: TextStyle(fontSize: 12, color: SideDeckTheme.muted)),
+                    style: TextStyle(fontSize: 13, color: SideDeckTheme.muted)),
               for (var i = 0; i < _tracks.length; i++)
                 if (_yearShown(_tracks[i]))
                 CheckboxListTile(
@@ -472,7 +472,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
                       if (_tracks[i].bpm > 0) '${_tracks[i].bpm.round()} BPM',
                       if (_tracks[i].year > 0) '${_tracks[i].year}',
                     ].join('  ·  '),
-                    style: const TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 12),
                   ),
                   secondary: IconButton(
                     icon: const Icon(Ph.download),
@@ -486,7 +486,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
                 'Paste a chart or any list, one track per line as "Artist - Title". '
                 'Copy a Beatport or Juno top 100 from their page and paste it here. '
                 'Leading numbers are ignored. It works down the list once.',
-                style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
+                style: TextStyle(fontSize: 13, color: SideDeckTheme.muted),
               ),
               const SizedBox(height: 6),
               TextField(
@@ -529,7 +529,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
               title: const Text('Only these years'),
               subtitle: Text(
                 af.useYearRange ? '${af.yearFrom} to ${af.yearTo}' : 'Off: any year',
-                style: const TextStyle(fontSize: 12),
+                style: const TextStyle(fontSize: 13),
               ),
               value: af.useYearRange,
               onChanged: (v) {
@@ -556,7 +556,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
             Text(
               'Genres that fit ${_bpm.start.round()}-${_bpm.end.round()} BPM are lit. '
               'Move the tempo and the list follows.',
-              style: TextStyle(fontSize: 11, color: SideDeckTheme.muted),
+              style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
             ),
             const SizedBox(height: 6),
             Wrap(
@@ -642,7 +642,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
                     ? 'Each track within ${af.yearSpan} years of the one before it. '
                         'Not used for pasted lists.'
                     : 'Off: any year',
-                style: const TextStyle(fontSize: 12),
+                style: const TextStyle(fontSize: 13),
               ),
               value: af.similarYears,
               onChanged: (v) {
@@ -751,7 +751,7 @@ class _AutoFetchPageState extends State<AutoFetchPage> {
                     af.status.isEmpty
                         ? (soulseek.online ? '' : 'Sign in to Soulseek first')
                         : '${af.status}  (${af.fetched}${af.limit > 0 ? '/${af.limit}' : ''})',
-                    style: const TextStyle(fontSize: 12),
+                    style: const TextStyle(fontSize: 13),
                   ),
                 ),
               ],

@@ -255,7 +255,7 @@ class _AutomixPullDownState extends State<AutomixPullDown> {
                     ? 'AUTOMIX ${dj.automixIndex + 1}/${dj.automixQueueLength}'
                     : 'AUTOMIX',
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.2,
                   color: on ? SideDeckTheme.bg : SideDeckTheme.text,
@@ -315,7 +315,7 @@ class _AutomixPullDownState extends State<AutomixPullDown> {
               CircleAvatar(
                 radius: 11,
                 backgroundColor: SideDeckTheme.muted.withOpacity(0.35),
-                child: Text(n, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                child: Text(n, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
               ),
               const SizedBox(width: 8),
               Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
@@ -323,7 +323,7 @@ class _AutomixPullDownState extends State<AutomixPullDown> {
           ),
           Padding(
             padding: const EdgeInsets.only(left: 30, top: 2, bottom: 6),
-            child: Text(help, style: TextStyle(fontSize: 12, color: SideDeckTheme.muted)),
+            child: Text(help, style: TextStyle(fontSize: 13, color: SideDeckTheme.muted)),
           ),
           child,
         ],
@@ -381,7 +381,7 @@ class _AutomixPullDownState extends State<AutomixPullDown> {
                           ? 'Add music to your library first (folder icon in the Library), then come back.'
                           : (dj.automixStatus ??
                               'It plays your music and mixes each track into the next, all by itself.'),
-                  style: TextStyle(fontSize: 12, color: SideDeckTheme.muted),
+                  style: TextStyle(fontSize: 13, color: SideDeckTheme.muted),
                 ),
               ),
               _step(
@@ -454,7 +454,7 @@ class _AutomixPullDownState extends State<AutomixPullDown> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(_soulseekLine(),
-                              style: const TextStyle(fontSize: 12),
+                              style: const TextStyle(fontSize: 13),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis),
                         ),
@@ -548,7 +548,7 @@ class _AutomixPullDownState extends State<AutomixPullDown> {
                   title: const Text('More options',
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                   subtitle: Text('Optional. The defaults work well.',
-                      style: TextStyle(fontSize: 12, color: SideDeckTheme.muted)),
+                      style: TextStyle(fontSize: 13, color: SideDeckTheme.muted)),
                   children: [
                     _step(
                       '5',
@@ -560,7 +560,7 @@ class _AutomixPullDownState extends State<AutomixPullDown> {
                           for (final t in TransitionStyle.values)
                             ChoiceChip(
                               label: Text(t == TransitionStyle.auto ? 'Auto (recommended)' : t.label,
-                                  style: const TextStyle(fontSize: 12)),
+                                  style: const TextStyle(fontSize: 13)),
                               selected: _style == t,
                               onSelected: (_) {
                                 setState(() => _style = t);
@@ -583,7 +583,7 @@ class _AutomixPullDownState extends State<AutomixPullDown> {
                             children: [
                               for (final a in FlowArc.values)
                                 ChoiceChip(
-                                  label: Text(a.label, style: const TextStyle(fontSize: 12)),
+                                  label: Text(a.label, style: const TextStyle(fontSize: 13)),
                                   selected: _arc == a,
                                   onSelected: (_) {
                                     setState(() => _arc = a);
@@ -608,7 +608,7 @@ class _AutomixPullDownState extends State<AutomixPullDown> {
                                 icon: const Icon(Ph.restartAlt, size: 18),
                                 label: Text(
                                   'Reset "Less of this" (${Avoids.instance.count})',
-                                  style: const TextStyle(fontSize: 12),
+                                  style: const TextStyle(fontSize: 13),
                                 ),
                                 onPressed: () {
                                   Avoids.instance.clear();
@@ -633,7 +633,7 @@ class _AutomixPullDownState extends State<AutomixPullDown> {
       String shown, bool locked, ValueChanged<double> onChanged) {
     return Row(
       children: [
-        SizedBox(width: 130, child: Text(label, style: const TextStyle(fontSize: 12))),
+        SizedBox(width: 130, child: Text(label, style: const TextStyle(fontSize: 13))),
         Expanded(
           child: Slider(
             value: value,
@@ -647,7 +647,7 @@ class _AutomixPullDownState extends State<AutomixPullDown> {
             },
           ),
         ),
-        SizedBox(width: 46, child: Text(shown, style: const TextStyle(fontSize: 12))),
+        SizedBox(width: 46, child: Text(shown, style: const TextStyle(fontSize: 13))),
       ],
     );
   }

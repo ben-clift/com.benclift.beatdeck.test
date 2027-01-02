@@ -79,7 +79,7 @@ class _DeletedTracksPageState extends State<DeletedTracksPage> {
             itemBuilder: (context, i) => ListTile(
               title: Text(log[i].name, maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text('Deleted ${_when(log[i].at)}',
-                  style: TextStyle(fontSize: 12, color: SideDeckTheme.muted)),
+                  style: TextStyle(fontSize: 13, color: SideDeckTheme.muted)),
               trailing: TextButton(
                 onPressed: () => Dislikes.instance.allowAgain(i),
                 child: const Text('Allow again'),

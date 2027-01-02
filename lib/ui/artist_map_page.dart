@@ -298,7 +298,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text('Double-tap a name for all their tracks, remixes and DJ sets',
-                  style: TextStyle(color: t.muted, fontSize: 12)),
+                  style: TextStyle(color: t.muted, fontSize: 13)),
             ),
           if (_centre.isNotEmpty && !_picking && !_theirs && _styles.isNotEmpty)
             SingleChildScrollView(

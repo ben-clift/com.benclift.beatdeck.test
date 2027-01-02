@@ -101,7 +101,7 @@ class _SettingsPageState extends State<SettingsPage> {
             'The screen is the biggest battery drain. Low, Medium and High set the '
             'brightness while BeatDeck is open; System follows your phone. Low is also a '
             'battery saver: the spectrum and all animated scenes switch off.',
-            style: TextStyle(color: SideDeckTheme.muted, fontSize: 12, height: 1.4),
+            style: TextStyle(color: SideDeckTheme.muted, fontSize: 13, height: 1.4),
           ),
           const SizedBox(height: 8),
           SegmentedButton<int>(
@@ -128,7 +128,7 @@ class _SettingsPageState extends State<SettingsPage> {
             'go out as separate channels so you mix and cue on the hardware — the '
             'on-screen EQ/crossfader hides. Works with devices such as the EP-136 '
             '(set USB mode to Multi).',
-            style: TextStyle(color: SideDeckTheme.muted, fontSize: 12, height: 1.4),
+            style: TextStyle(color: SideDeckTheme.muted, fontSize: 13, height: 1.4),
           ),
           const SizedBox(height: 8),
           SwitchListTile(
@@ -156,7 +156,7 @@ class _SettingsPageState extends State<SettingsPage> {
             'Shares tempo with Ableton Live and other Link apps on the same Wi-Fi. '
             'The master deck (or the playing deck) follows the session tempo, and '
             'changing its tempo changes the session. Beat alignment is not in yet.',
-            style: TextStyle(color: SideDeckTheme.muted, fontSize: 12, height: 1.4),
+            style: TextStyle(color: SideDeckTheme.muted, fontSize: 13, height: 1.4),
           ),
           const SizedBox(height: 8),
           ListenableBuilder(
@@ -225,7 +225,7 @@ class _SettingsPageState extends State<SettingsPage> {
             'Failures are posted to a private GitHub issue so Claude can read them '
             'and find the cause. Create a fine-grained token for the beatdeck '
             'repository only, with Issues: read and write, and paste it here.',
-            style: TextStyle(fontSize: 12),
+            style: TextStyle(fontSize: 13),
           ),
           TextField(
             controller: TextEditingController(text: LogUpload.token),
@@ -283,7 +283,7 @@ class _SettingsPageState extends State<SettingsPage> {
             'Optional. Tracks download to a local cache, then play like local files. '
             'Use http:// for a server on your LAN. Use https:// if the server is '
             'on the internet — otherwise the login token travels in the clear.',
-            style: TextStyle(color: SideDeckTheme.muted, fontSize: 12, height: 1.4),
+            style: TextStyle(color: SideDeckTheme.muted, fontSize: 13, height: 1.4),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -333,7 +333,7 @@ class _SettingsPageState extends State<SettingsPage> {
             subtitle: const Text(
               'Watches each playing track for breakdowns: cuts the bass as the break '
               'starts and slams it back on the drop. Move the bass knob yourself and it leaves that break to you.',
-              style: TextStyle(fontSize: 12),
+              style: TextStyle(fontSize: 13),
             ),
             value: widget.dj.breakBassOn,
             onChanged: (v) async {
@@ -362,7 +362,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 4),
           Text(
             'Each Auto DJ mix is checked while it plays and logged: how far apart the beats were, the tempo gap and a clean / loose / off-beat verdict.',
-            style: TextStyle(color: SideDeckTheme.muted, fontSize: 12),
+            style: TextStyle(color: SideDeckTheme.muted, fontSize: 13),
           ),
           const Divider(height: 32),
           const Text(
@@ -374,7 +374,7 @@ class _SettingsPageState extends State<SettingsPage> {
             title: const Text('Fetch tracks Shazam finds, and more like them'),
             subtitle: const Text(
               'When Shazam names a song, BeatDeck reads it from Shazam\'s notification and starts downloading it and other tracks by the artist.',
-              style: TextStyle(fontSize: 12),
+              style: TextStyle(fontSize: 13),
             ),
             value: ShazamWatcher.instance.on,
             onChanged: (v) async {
@@ -391,7 +391,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   Expanded(
                     child: Text(
                       ok ? 'Notification access: allowed' : 'Notification access: not allowed yet',
-                      style: TextStyle(color: SideDeckTheme.muted, fontSize: 12),
+                      style: TextStyle(color: SideDeckTheme.muted, fontSize: 13),
                     ),
                   ),
                   OutlinedButton(
@@ -419,7 +419,7 @@ class _SettingsPageState extends State<SettingsPage> {
           Text(
             'Forgets the saved track analysis and the shop / chart lists. '
             'They are read again when needed. Your music and settings stay.',
-            style: TextStyle(color: SideDeckTheme.muted, fontSize: 12),
+            style: TextStyle(color: SideDeckTheme.muted, fontSize: 13),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
@@ -433,7 +433,7 @@ class _SettingsPageState extends State<SettingsPage> {
             'fetching, logins, Less-of-this list). Your music files, '
             'library folders, playlists, stars, Backup tracks and deleted-track '
             'list are kept.',
-            style: TextStyle(color: SideDeckTheme.muted, fontSize: 12),
+            style: TextStyle(color: SideDeckTheme.muted, fontSize: 13),
           ),
           const Divider(height: 32),
           const Text(
@@ -447,7 +447,7 @@ class _SettingsPageState extends State<SettingsPage> {
             'This program is free software under the GNU GPL v3 or later. '
             'There is no warranty.\n\n'
             'Support & issues: github.com/manueljpy/SideDeck',
-            style: TextStyle(color: SideDeckTheme.muted, fontSize: 12, height: 1.4),
+            style: TextStyle(color: SideDeckTheme.muted, fontSize: 13, height: 1.4),
           ),
           const SizedBox(height: 12),
           OutlinedButton(

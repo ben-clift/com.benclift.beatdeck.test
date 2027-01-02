@@ -68,14 +68,14 @@ class ScreenshotImport {
             width: double.maxFinite,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Text('One song per line, Artist - Title. Fix anything that looks wrong.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF8A857C))),
+                  style: TextStyle(fontSize: 13, color: Color(0xFFB4B0A8))),
               const SizedBox(height: 8),
               SegmentedButton<int>(
                 showSelectedIcon: false,
                 segments: const [
-                  ButtonSegment(value: 0, label: Text('Title, artist', style: TextStyle(fontSize: 11))),
-                  ButtonSegment(value: 1, label: Text('Artist, title', style: TextStyle(fontSize: 11))),
-                  ButtonSegment(value: 2, label: Text('A - T', style: TextStyle(fontSize: 11))),
+                  ButtonSegment(value: 0, label: Text('Title, artist', style: TextStyle(fontSize: 12))),
+                  ButtonSegment(value: 1, label: Text('Artist, title', style: TextStyle(fontSize: 12))),
+                  ButtonSegment(value: 2, label: Text('A - T', style: TextStyle(fontSize: 12))),
                 ],
                 selected: {layout},
                 onSelectionChanged: (v) => setS(() {

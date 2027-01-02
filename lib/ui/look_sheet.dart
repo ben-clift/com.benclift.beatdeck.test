@@ -70,7 +70,7 @@ class _LookSheet extends StatelessWidget {
                   subtitle: const Text(
                     'Soft coloured flashes, at most 3 a second. Turn off if '
                     'flashing lights bother you.',
-                    style: TextStyle(fontSize: 11),
+                    style: TextStyle(fontSize: 12),
                   ),
                   value: look.flashOn,
                   onChanged: look.setFlash,
@@ -83,7 +83,7 @@ class _LookSheet extends StatelessWidget {
                     'On the biggest peaks, at most once every 30 seconds or so: two very '
                     'quick white flashes and a vibration. Off unless you switch it on. '
                     'Do not use if flashing lights can affect you.',
-                    style: TextStyle(fontSize: 11),
+                    style: TextStyle(fontSize: 12),
                   ),
                   value: look.strobeOn,
                   onChanged: look.setStrobe,
@@ -95,7 +95,7 @@ class _LookSheet extends StatelessWidget {
                   subtitle: const Text(
                     'Stars, planets, mystic shapes and psychedelic spirals that float '
                     'over the decks, fade away and come back now and then.',
-                    style: TextStyle(fontSize: 11),
+                    style: TextStyle(fontSize: 12),
                   ),
                   value: look.cosmicOn,
                   onChanged: look.setCosmic,
@@ -111,7 +111,7 @@ class _LookSheet extends StatelessWidget {
                         (8, 'Psy'),
                       ])
                         FilterChip(
-                          label: Text(k.$2, style: const TextStyle(fontSize: 12)),
+                          label: Text(k.$2, style: const TextStyle(fontSize: 13)),
                           selected: look.cosmicMask & k.$1 != 0,
                           onSelected: (_) => look.toggleCosmicKind(k.$1),
                         ),
@@ -124,7 +124,7 @@ class _LookSheet extends StatelessWidget {
                   subtitle: const Text(
                     'Ocean fish and jellyfish, jungle fireflies and leaves, neon '
                     'sun and lasers, embers, sakura petals, snow and UFOs.',
-                    style: TextStyle(fontSize: 11),
+                    style: TextStyle(fontSize: 12),
                   ),
                   value: look.themeOn,
                   onChanged: look.setTheme,
@@ -143,7 +143,7 @@ class _LookSheet extends StatelessWidget {
                         (64, 'UFOs'),
                       ])
                         FilterChip(
-                          label: Text(k.$2, style: const TextStyle(fontSize: 12)),
+                          label: Text(k.$2, style: const TextStyle(fontSize: 13)),
                           selected: look.themeMask & k.$1 != 0,
                           onSelected: (_) => look.toggleThemeKind(k.$1),
                         ),
@@ -156,7 +156,7 @@ class _LookSheet extends StatelessWidget {
                   subtitle: const Text(
                     'Now and then an animal walks across the screen: big cats, farm '
                     'animals, pets, snakes, frogs and insects. Never more than two.',
-                    style: TextStyle(fontSize: 11),
+                    style: TextStyle(fontSize: 12),
                   ),
                   value: look.critterOn,
                   onChanged: look.setCritters,
@@ -172,7 +172,7 @@ class _LookSheet extends StatelessWidget {
                         (8, 'Snakes, frogs & bugs'),
                       ])
                         FilterChip(
-                          label: Text(k.$2, style: const TextStyle(fontSize: 12)),
+                          label: Text(k.$2, style: const TextStyle(fontSize: 13)),
                           selected: look.critterMask & k.$1 != 0,
                           onSelected: (_) => look.toggleCritterKind(k.$1),
                         ),
@@ -203,7 +203,7 @@ class _LookSheet extends StatelessWidget {
                   child: Text(
                     look.style.blurb,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       color: SideDeckTheme.muted,
                     ),
                   ),
@@ -257,7 +257,7 @@ class _LookSheet extends StatelessWidget {
       child: Text(
         label.toUpperCase(),
         style: TextStyle(
-          fontSize: 10,
+          fontSize: 11.5,
           fontWeight: FontWeight.w800,
           letterSpacing: 1.2,
           color: SideDeckTheme.muted,
