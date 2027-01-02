@@ -3814,6 +3814,24 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           for (final end in const ['SLEEP 0', '100 EPIC'])
             Text(end, style: TextStyle(fontFamily: SideDeckTheme.label, fontWeight: FontWeight.w700, letterSpacing: 1.2, fontSize: 13, color: _dim)),
         ]),
+        // Say plainly which of the two is setting the speed.
+        if (!any && !_bpmAny)
+          Container(
+            margin: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+            decoration: BoxDecoration(
+              color: SideDeckTheme.accentB.withValues(alpha: .16),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: SideDeckTheme.accentB),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: Text('Your BPM ${_bpm.start.round()} to ${_bpm.end.round()} is setting the speed, not the mood.',
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              ),
+              TextButton(onPressed: _starting ? null : () => setState(() => _bpmAny = true), child: const Text('Use mood')),
+            ]),
+          ),
         if (MoodScale.asleep(_energy))
           Padding(padding: const EdgeInsets.only(top: 4), child: Text('Plays ambient and chill instead of your genres.', style: TextStyle(fontSize: 13, color: _dim))),
       ]),
