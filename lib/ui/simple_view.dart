@@ -4327,10 +4327,7 @@ Container(
           _action(Ph.equalizer, 'EQ', () => _selSheetEq(), sel: _sel == 'EQ'),
           _action(Ph.search, 'Request', () => _selSheet('Request', 'Request a track', Column(children: [_requestBox(running: true), const SizedBox(height: 16), _importBox(), const SizedBox(height: 16), _makeSetBox(), const SizedBox(height: 16), _djBox(), const SizedBox(height: 16), _labelBox()])),
               sel: _sel == 'Request' || busy, sub: busy ? wait : null),
-          _action(Ph.insights, 'My style', () => _selSheet('My style', 'My style', _StyleBox(onPlayNow: () => _styleFallback(force: true))),
-              sel: _sel == 'My style' || (busy && AutoFetch.instance.isStyleRun), sub: (busy && AutoFetch.instance.isStyleRun) ? wait : null),
           _action(Ph.tune, 'Mixing', () => _selSheet('Mixing', 'Mixing', _MixBox(dj: widget.dj)), sel: _sel == 'Mixing'),
-          _action(Ph.fastForward, 'Jump ahead', () => _flash('Jump ahead', _cut), sel: _sel == 'Jump ahead'),
           _action(Ph.stopCircleOutlined, 'End set', () async {
             final ok = await showDialog<bool>(
               context: context,
@@ -4345,7 +4342,54 @@ Container(
             );
             if (ok == true) _flash('End set', _stop);
           }, sel: _sel == 'End set'),
+          _action(Icons.more_horiz, 'More', _moreSheet,
+              sel: _sel == 'My style' || _sel == 'Jump ahead' || (busy && AutoFetch.instance.isStyleRun),
+              sub: (busy && AutoFetch.instance.isStyleRun) ? wait : null),
         ]);
+  }
+
+  /// The Booth buttons used now and then, each with a line saying what it does.
+  Future<void> _moreSheet() async {
+    final d = widget.dj.deck(widget.dj.automixPlayingDeck.clamp(0, 1));
+    final path = d.path;
+    final legend = path != null && Legends.instance.has(path);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: _panel,
+      builder: (ctx) {
+        Widget row(String id, IconData icon, String title, String about) => ListTile(
+              leading: Icon(icon, color: SideDeckTheme.accentA),
+              title: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              subtitle: Text(about, style: TextStyle(fontSize: 13, color: _dim)),
+              onTap: () => Navigator.pop(ctx, id),
+            );
+        return SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            row('now', Ph.insights, 'Play my style now', 'Finds a track like the ones you starred.'),
+            row('style', Ph.tune, 'My style settings', 'Choose what "my style" means.'),
+            row('legend', Icons.emoji_events, legend ? 'Remove from Legends' : 'Save as a Legend', 'A Legend is kept for good and never deleted.'),
+            row('jump', Ph.fastForward, 'Jump ahead', 'Skip forward to the next part of the mix.'),
+          ]),
+        );
+      },
+    );
+    if (!mounted) return;
+    switch (picked) {
+      case 'now':
+        if (StyleSettings.instance.chosen().isEmpty) {
+          _toast('Star some tracks first. My style copies their sound.');
+        } else {
+          _press('style', 'Finding something in your style', () => _styleFallback(force: true), secs: 5);
+        }
+      case 'style':
+        await _selSheet('My style', 'My style', _StyleBox(onPlayNow: () => _styleFallback(force: true)));
+      case 'legend':
+        if (path == null || path.isEmpty) return;
+        await Legends.instance.toggle(path);
+        if (mounted) _toast(legend ? 'Removed from Legends.' : 'Saved as a Legend. It is kept for good and never deleted.');
+      case 'jump':
+        _flash('Jump ahead', _cut);
+    }
   }
 
   Future<void> _selSheetEq() async {
@@ -4421,21 +4465,6 @@ Container(
             ),
           ),
         ]),
-      );
-
-  /// Keep this track for good: it joins the Legends playlist and is never deleted.
-  Widget _legendOrb(DeckState d) => ListenableBuilder(
-        listenable: Legends.instance,
-        builder: (_, __) {
-          final path = d.path;
-          final on = path != null && Legends.instance.has(path);
-          return _orb(Icons.emoji_events, () async {
-            if (path == null || path.isEmpty) return;
-            await Legends.instance.toggle(path);
-            if (!mounted) return;
-            _toast(on ? 'Removed from Legends.' : 'Saved as a Legend. It is kept for good and never deleted.');
-          }, tip: on ? 'Remove from Legends' : 'Save as a Legend (kept for good)', color: on ? const Color(0xFFE9B949) : null, label: on ? 'Legend' : 'Save legend');
-        },
       );
 
   Widget _starOrb(DjController dj, DeckState d) => ListenableBuilder(
@@ -4560,14 +4589,6 @@ Container(
                     _orb(Ph.skipNext, () => _press('skip', 'Mixing to next track', _skip, secs: 8), tip: 'Next track, blended in', sel: _sel == 'skip', label: 'Next'),
                     _starOrb(dj, d),
                     _orb(Ph.close, () => _press('swap', 'Swapping this track', _dislikeNow, secs: 8), tip: "Don't like it: swap it now", color: const Color(0xFFB05A4A), sel: _sel == 'swap', label: 'Swap'),
-                    _orb(Ph.insights, () {
-                      if (StyleSettings.instance.chosen().isEmpty) {
-                        _toast('Star some tracks first. My style copies their sound.');
-                      } else {
-                        _press('style', 'Finding something in your style', () => _styleFallback(force: true), secs: 5);
-                      }
-                    }, tip: 'Play My style now', color: SideDeckTheme.accentA, sel: _sel == 'style' || AutoFetch.instance.manualBusy, label: 'Style now'),
-                    _legendOrb(d),
                   ]),
                   const SizedBox(height: 16),
                   _actionRow(),
