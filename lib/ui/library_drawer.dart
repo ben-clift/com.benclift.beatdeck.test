@@ -555,48 +555,31 @@ Row(
                           ),
                         ],
                       ),
-                    IconButton(
-                      tooltip: 'Rescan folder',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: lib.loading || lib.analyzing
-                          ? null
-                          : () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              final n = await lib.refresh();
-                              messenger.showSnackBar(SnackBar(
-                                content: Text(n > 0
-                                    ? 'Added $n new track${n == 1 ? '' : 's'}'
-                                    : 'No new tracks'),
-                              ));
-                            },
-                      icon: const Icon(Ph.refresh, size: 22),
-                    ),
-                    IconButton(
-                      tooltip: 'Song wish lists (from Spotify, Deezer and more)',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => WishListPage(library: lib),
-                        ),
-                      ),
-                      icon: const Icon(Ph.playlistAddCheck, size: 22),
-                    ),
-                    IconButton(
-                      tooltip: 'Find and delete duplicate tracks',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _duplicates(lib),
-                      icon: const Icon(Ph.contentCopy, size: 22),
-                    ),
-                    IconButton(
-                      tooltip: 'Suggest what mixes with the playing track',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              SuggestPage(dj: widget.dj, library: lib),
-                        ),
-                      ),
-                      icon: const Icon(Ph.insights, size: 22),
+                    PopupMenuButton<String>(
+                      tooltip: 'More',
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.more_horiz, size: 22),
+                      onSelected: (v) async {
+                        if (v == 'rescan') {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final n = await lib.refresh();
+                          messenger.showSnackBar(SnackBar(
+                            content: Text(n > 0 ? 'Added $n new track${n == 1 ? '' : 's'}' : 'No new tracks'),
+                          ));
+                        } else if (v == 'wishes') {
+                          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WishListPage(library: lib)));
+                        } else if (v == 'dupes') {
+                          _duplicates(lib);
+                        } else if (v == 'mixes') {
+                          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SuggestPage(dj: widget.dj, library: lib)));
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem(value: 'rescan', enabled: !lib.loading && !lib.analyzing, child: const Text('Rescan folder')),
+                        const PopupMenuItem(value: 'wishes', child: Text('Song wish lists')),
+                        const PopupMenuItem(value: 'dupes', child: Text('Find duplicate tracks')),
+                        const PopupMenuItem(value: 'mixes', child: Text('What mixes with this track')),
+                      ],
                     ),
                     ValueListenableBuilder<bool>(
                       valueListenable: Admin.on,
