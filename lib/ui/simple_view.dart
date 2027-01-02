@@ -1215,7 +1215,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('SoundCloud', style: TextStyle(fontWeight: FontWeight.w800)),
-            Text('1. Tap the SoundCloud button below. It opens SoundCloud.\n'
+            Text('1. Tap the Open SoundCloud button below. It opens SoundCloud.\n'
                 '2. Open a playlist (sign in if it asks).\n'
                 '3. Tap the Share button on the playlist.\n'
                 '4. Tap Copy link.\n'
@@ -1224,7 +1224,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                 style: TextStyle(color: Color(0xFFB8B3AA))),
             SizedBox(height: 10),
             Text('Spotify', style: TextStyle(fontWeight: FontWeight.w800)),
-            Text('1. Tap the Spotify button below.\n'
+            Text('1. Tap the Open Spotify button below.\n'
                 '2. Open a playlist, tap the three dots, then Share, then Copy link.\n'
                 '3. Come back to BeatDeck and tap Import.\n'
                 'The playlist must be public.',
@@ -1263,7 +1263,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           child: OutlinedButton.icon(
             onPressed: _importing ? null : () => _openAndWait('soundcloud'),
             icon: const Icon(Ph.cloud),
-            label: const Text('SoundCloud'),
+            label: const Text('Open SoundCloud'),
           ),
         ),
         const SizedBox(width: 8),
@@ -1271,7 +1271,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           child: OutlinedButton.icon(
             onPressed: _importing ? null : () => _openAndWait('spotify'),
             icon: const Icon(Ph.libraryMusic),
-            label: const Text('Spotify'),
+            label: const Text('Open Spotify'),
           ),
         ),
       ]),
@@ -2122,8 +2122,11 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
 
   Widget _requestBox({required bool running}) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Want something specific?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 8),
+      // During a set the sheet is already headed "Request a track".
+      if (!running) ...[
+        const Text('Want something specific?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+      ],
       TextField(
         controller: _artist,
         textInputAction: TextInputAction.next,
@@ -2152,7 +2155,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           child: OutlinedButton.icon(
             onPressed: _soundCloud,
             icon: const Icon(Ph.cloud),
-            label: const Text('SoundCloud'),
+            label: const Text('Search SoundCloud'),
           ),
         ),
         const SizedBox(width: 8),

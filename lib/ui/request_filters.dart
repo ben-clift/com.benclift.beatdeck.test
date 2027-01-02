@@ -130,11 +130,17 @@ class _RequestFiltersState extends State<RequestFilters> {
         ),
       ],
       const SizedBox(height: 8),
-      const Text('More of…', style: TextStyle(fontWeight: FontWeight.w700)),
-      SizedBox(
-        height: 120,
-        child: SingleChildScrollView(
-          child: Wrap(spacing: 6, children: [
+      // Closed until wanted, then all of them at once: no small scrolling strip.
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        title: Text(widget.moods.isEmpty ? 'More of…' : 'More of: ${widget.moods.join(', ')}',
+            maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+        children: [
+          Wrap(spacing: 6, children: [
             for (final m in requestMoods.keys)
               FilterChip(
                 label: Text(m),
@@ -155,7 +161,7 @@ class _RequestFiltersState extends State<RequestFilters> {
                 }),
               ),
           ]),
-        ),
+        ],
       ),
       Row(children: [
         Text(bpm == null ? 'BPM: any' : 'BPM: ${bpm.start.round()} to ${bpm.end.round()}', style: const TextStyle(fontWeight: FontWeight.w700)),
