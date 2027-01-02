@@ -3497,6 +3497,81 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     _toast('Copied. Paste it into a message to Ben.');
   }
 
+  PopupMenuItem<String> _menuItem(String value, IconData icon, String label) => PopupMenuItem(
+        value: value,
+        child: Row(children: [
+          Icon(icon, size: 20, color: SideDeckTheme.accentA),
+          const SizedBox(width: 12),
+          Text(label),
+          if (value.startsWith('m:')) ...[const Spacer(), const Icon(Icons.chevron_right, size: 20)],
+        ]),
+      );
+
+  /// The second level of the ⋮ menu.
+  Future<void> _subMenu(String group) async {
+    final rows = <(String, String)>[
+      if (group == 'find') ...[
+        ('explore', 'Explore new artists, labels and tracks'),
+        ('remixes', 'Find remixes'),
+        ('shazam', 'Shazam a song'),
+      ],
+      if (group == 'storage') ...[
+        ('upload', 'Upload music to Google Drive'),
+        ('favs', 'Send favourites to Google Drive'),
+        ('cleanup', 'Free up space'),
+        ('space', 'Phone space for downloads'),
+        ('mac', 'Connect my Mac (shared folders)'),
+      ],
+      if (group == 'help') ...[
+        ('log', 'Report a problem (copy log)'),
+        ('send', 'Send logs to Ben automatically'),
+        ('prepare', 'Prepare tracks for mixing'),
+        ('tempo', 'Copy tempo report of my tracks'),
+        if (!AppMode.fixed) ('pro', 'Switch to Pro mode'),
+        ('admin', Admin.on.value ? 'Admin: turn off' : 'Admin code'),
+      ],
+    ];
+    final title = const {'find': 'Find music', 'storage': 'Storage & Drive', 'help': 'Help & settings'}[group]!;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _panel,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            ),
+            for (final (id, label) in rows) ListTile(title: Text(label), onTap: () => Navigator.pop(ctx, id)),
+          ]),
+        ),
+      ),
+    );
+    if (picked != null && mounted) _onMenu(picked);
+  }
+
+  void _onMenu(String v) {
+    if (v.startsWith('m:')) _subMenu(v.substring(2));
+    if (v == 'library') _showLibrary();
+    if (v == 'upload') _uploadDownloads();
+    if (v == 'prepare') _prepareTracks();
+    if (v == 'cleanup') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StorageCleanupPage(library: widget.library)));
+    if (v == 'remixes') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RemixFinderPage(library: widget.library)));
+    if (v == 'shazam') _shazam();
+    if (v == 'log') _copyLog();
+    if (v == 'tempo') _copyTempoReport();
+    if (v == 'send') _logSettings();
+    if (v == 'mac') _macSheet();
+    if (v == 'explore') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ExplorePage(host: fullAppFinderHost(widget.library))));
+    if (v == 'projector') _openProjector();
+    if (v == 'look') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AppearancePage()));
+    if (v == 'pro') AppMode.set(false);
+    if (v == 'favs') _favsToDrive();
+    if (v == 'space') _phoneSpace();
+    if (v == 'admin') showAdminDialog(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final dj = widget.dj;
@@ -3546,25 +3621,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                       onPressed: () => ScreenBrightness.set((ScreenBrightness.level + 1) % 4),
                     ),
                     PopupMenuButton<String>(
-                      onSelected: (v) {
-                        if (v == 'library') _showLibrary();
-                        if (v == 'upload') _uploadDownloads();
-                        if (v == 'prepare') _prepareTracks();
-                        if (v == 'cleanup') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StorageCleanupPage(library: widget.library)));
-                        if (v == 'remixes') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RemixFinderPage(library: widget.library)));
-                        if (v == 'shazam') _shazam();
-                        if (v == 'log') _copyLog();
-                        if (v == 'tempo') _copyTempoReport();
-                        if (v == 'send') _logSettings();
-                        if (v == 'mac') _macSheet();
-                        if (v == 'explore') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ExplorePage(host: fullAppFinderHost(widget.library))));
-                        if (v == 'projector') _openProjector();
-                        if (v == 'look') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AppearancePage()));
-                        if (v == 'pro') AppMode.set(false);
-                        if (v == 'favs') _favsToDrive();
-                        if (v == 'space') _phoneSpace();
-                        if (v == 'admin') showAdminDialog(context);
-                      },
+                      onSelected: _onMenu,
                       itemBuilder: (_) => [
                         if (Expiry.expiresAt != null)
                           PopupMenuItem(
@@ -3574,24 +3631,12 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                               builder: (_, snap) => Text('Test version: ${snap.data ?? '…'}'),
                             ),
                           ),
-                        const PopupMenuItem(value: 'library', child: Text('Library & playlists')),
-                        const PopupMenuItem(value: 'upload', child: Text('Upload music to Google Drive')),
-                        const PopupMenuItem(value: 'prepare', child: Text('Prepare tracks for mixing')),
-                        const PopupMenuItem(value: 'cleanup', child: Text('Free up space')),
-                        const PopupMenuItem(value: 'remixes', child: Text('Find remixes')),
-                        const PopupMenuItem(value: 'shazam', child: Text('Shazam a song')),
-                        const PopupMenuItem(value: 'look', child: Text('Appearance: colours, shapes, 3D')),
-                        const PopupMenuItem(value: 'projector', child: Text('Projector: visuals on a wall or TV')),
-                        const PopupMenuItem(value: 'explore', child: Text('Explore: find new artists, labels and tracks')),
-                        const PopupMenuItem(value: 'favs', child: Text('Send favourites to Google Drive')),
-                        const PopupMenuItem(value: 'space', child: Text('Phone space for downloads')),
-                        const PopupMenuItem(value: 'mac', child: Text('Connect my Mac (shared folders)')),
-                        const PopupMenuItem(value: 'send', child: Text('Send logs to Ben automatically')),
-                        const PopupMenuItem(value: 'log', child: Text('Report a problem (copy log)')),
-                        const PopupMenuItem(value: 'tempo', child: Text('Copy tempo report of my tracks')),
-                        if (!AppMode.fixed)
-                        const PopupMenuItem(value: 'pro', child: Text('Switch to Pro mode')),
-                        PopupMenuItem(value: 'admin', child: Text(Admin.on.value ? 'Admin: turn off' : 'Admin code')),
+                        _menuItem('library', Ph.libraryMusic, 'Library & playlists'),
+                        _menuItem('m:find', Ph.search, 'Find music'),
+                        _menuItem('look', Ph.brightness6, 'Appearance'),
+                        _menuItem('projector', Icons.cast, 'Projector'),
+                        _menuItem('m:storage', Ph.cloudUploadOutlined, 'Storage & Drive'),
+                        _menuItem('m:help', Icons.help_outline, 'Help & settings'),
                       ],
                     ),
                   ]),
