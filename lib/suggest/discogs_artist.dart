@@ -29,6 +29,44 @@ class DiscogsArtist {
   /// Discogs numbers namesakes: "Surgeon (2)".
   static String plain(String name) => name.replaceFirst(RegExp(r'\s*\(\d+\)$'), '').replaceFirst(RegExp(r'\*$'), '').trim();
 
+  /// Discogs' name for a genre or style.
+  static String styleName(String genre) {
+    const odd = {'drum and bass': 'Drum n Bass', 'hip hop': 'Hip Hop', 'uk garage': 'UK Garage', 'r&b': 'RnB/Swing', 'disco': 'Disco'};
+    final g = genre.toLowerCase();
+    return odd[g] ?? g.split(' ').map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}').join(' ');
+  }
+
+  /// "Surgeon - Tresor 2" gives Surgeon; nothing for compilations.
+  static String artistOf(String title) {
+    final i = title.indexOf(' - ');
+    if (i <= 0) return '';
+    final a = plain(title.substring(0, i));
+    return a.toLowerCase() == 'various' ? '' : a;
+  }
+
+  /// Who made the most wanted [genre] releases of [year], with a score each:
+  /// the higher up Discogs lists a release, the more it counts.
+  static Future<Map<String, int>> topOf(String genre, int year) async {
+    final out = <String, int>{};
+    if (!await ready) return out;
+    final name = styleName(genre);
+    try {
+      // Most names are styles ("House"); the broad ones are genres ("Hip Hop").
+      for (final kind in ['style', 'genre']) {
+        final got = await _get('/database/search', {'type': 'release', kind: name, 'year': '$year', 'sort': 'want', 'sort_order': 'desc', 'per_page': '50'});
+        final results = (got['results'] as List? ?? const []).cast<Map>();
+        for (var i = 0; i < results.length; i++) {
+          final a = artistOf('${results[i]['title']}');
+          if (a.isNotEmpty) out[a] = (out[a] ?? 0) + (i < 15 ? 3 : 2);
+        }
+        if (out.isNotEmpty) break;
+      }
+    } catch (e) {
+      DebugLog.add('discogs', 'top of $name $year failed: $e');
+    }
+    return out;
+  }
+
   /// The artist's tracks on one release, each with its video when listed.
   static List<ArtistTrack> fromRelease(String artist, Map release) {
     final want = ArtistMap.key(artist);

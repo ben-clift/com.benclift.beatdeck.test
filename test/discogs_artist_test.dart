@@ -2,6 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sidedeck/suggest/discogs_artist.dart';
 
 void main() {
+  test('the artist and style names Discogs uses', () {
+    expect(DiscogsArtist.artistOf('Surgeon (2) - Force + Form'), 'Surgeon');
+    expect(DiscogsArtist.artistOf('Various - Best Of'), '');
+    expect(DiscogsArtist.styleName('drum and bass'), 'Drum n Bass');
+    expect(DiscogsArtist.styleName('deep house'), 'Deep House');
+  });
+
   test('only the artist\'s own tracks and remixes come off a compilation', () {
     final tracks = DiscogsArtist.fromRelease('Surgeon', {
       'id': 5,

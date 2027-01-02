@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sidedeck/suggest/discogs_artist.dart';
 import 'package:sidedeck/suggest/genres.dart';
 
 /// Artists like a given one (Deezer's "related artists"), and where to put
@@ -250,7 +251,8 @@ class ArtistMap {
   /// The artists who turn up most in [genre] playlists of those years and
   /// who also released something then. Saved for a week.
   static Future<List<String>> topIn(String genre, int from, int to) async {
-    final cacheKey = 'genre_years1|${genre.toLowerCase()}|$from|$to';
+    final withDiscogs = await DiscogsArtist.ready;
+    final cacheKey = 'genre_years2|${genre.toLowerCase()}|$from|$to${withDiscogs ? '|discogs' : ''}';
     final prefs = await SharedPreferences.getInstance();
     try {
       final hit = jsonDecode(prefs.getString(cacheKey) ?? '') as Map;
@@ -259,7 +261,13 @@ class ArtistMap {
       }
     } catch (_) {}
     final counts = <String, int>{};
+    // Artists Discogs dates to these years need no second check.
+    final dated = <String>{};
     for (final year in sampleYears(from, to)) {
+      for (final e in (await DiscogsArtist.topOf(genre, year)).entries) {
+        counts[e.key] = (counts[e.key] ?? 0) + e.value;
+        dated.add(e.key);
+      }
       try {
         for (final l in (await _list('/search/playlist', {'q': '$genre $year', 'limit': '4'})).take(4)) {
           for (final t in await _list('/playlist/${l['id']}/tracks', {'limit': '100'})) {
@@ -276,6 +284,7 @@ class ArtistMap {
     for (var i = 0; i < ask.length && out.length < 24; i += 4) {
       final some = ask.skip(i).take(4).toList();
       final ok = await Future.wait(some.map((n) async {
+        if (dated.contains(n)) return true;
         try {
           return (await years(n)).any((y) => y >= from && y <= to);
         } catch (_) {

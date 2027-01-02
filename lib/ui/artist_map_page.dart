@@ -155,6 +155,9 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
   @override
   void initState() {
     super.initState();
+    DiscogsArtist.ready.then((has) {
+      if (mounted) setState(() => _hasDiscogs = has);
+    }).catchError((_) {});
     _ready.then((_) {
       if (mounted) setState(() {});
     });
@@ -484,7 +487,7 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     final years = _year.value;
     // "2000s house" and "Reggae & dub" are searched as "house" and "reggae".
     final word = _sub.isNotEmpty ? _sub : _genre.replaceFirst(RegExp(r'^\d+s '), '').split('&').first.trim().toLowerCase();
-    final want = '$word|$years';
+    final want = '$word|$years|$_hasDiscogs';
     if (want != _topFor) {
       _topFor = want;
       _top = ArtistMap.topIn(word, years.$1, years.$2);
@@ -546,6 +549,14 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
                     ? 'Finding the top artists for $what…'
                     : (names.isEmpty ? 'Nobody found for $what' : 'Top artists: $what')),
                 if (got.connectionState != ConnectionState.waiting) chips(names),
+                if (!_hasDiscogs)
+                  TextButton.icon(
+                    onPressed: () async {
+                      if (await askDiscogsToken(context) && mounted) setState(() => _hasDiscogs = true);
+                    },
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add Discogs (free) for better picks'),
+                  ),
               ]);
             },
           )
