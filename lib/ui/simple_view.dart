@@ -2136,6 +2136,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       TextField(
         controller: _track,
         textInputAction: TextInputAction.done,
+        // During a set, Done on the keyboard sends the request.
+        onSubmitted: running ? (_) => _requestNow() : null,
         decoration: const InputDecoration(labelText: 'Track name (optional)', border: OutlineInputBorder(), isDense: true),
       ),
       const SizedBox(height: 8),
