@@ -3751,6 +3751,33 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   }
 
   /// Small "now playing" bar on the genre screen: tap it to go back.
+  /// Tell it what you think of the track playing.
+  Widget _feedbackRow(DjController dj) {
+    final deck = dj.automixPlayingDeck.clamp(0, 1);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        // Just the signs; holding one says what it does.
+        for (final (icon, tip, act) in [
+          (Icons.remove, 'Less like this', () => _toast(dj.automixLessLike(deck))),
+          (Icons.add, 'More like this', () => _toast(dj.automixMoreLike(deck))),
+        ]) ...[
+          if (icon == Icons.add) const SizedBox(width: 8),
+          Expanded(
+            child: Tooltip(
+              message: tip,
+              child: OutlinedButton(onPressed: act, child: Icon(icon, size: 28, semanticLabel: tip)),
+            ),
+          ),
+        ],
+      ]),
+      if (dj.moreLikeStatus != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(dj.moreLikeStatus!, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: _dim)),
+        ),
+    ]);
+  }
+
   Widget _miniPlayer(DjController dj) {
     final d = dj.deck(dj.automixPlayingDeck.clamp(0, 1));
     return Material(
@@ -3989,6 +4016,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       if (widget.dj.automixOn) ...[
         const SizedBox(height: 8),
         _miniPlayer(widget.dj),
+        const SizedBox(height: 6),
+        _feedbackRow(widget.dj),
       ],
       const SizedBox(height: 10),
       SizedBox(
