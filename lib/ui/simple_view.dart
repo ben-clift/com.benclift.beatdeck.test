@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:sidedeck/automix/mood_scale.dart';
 import 'package:sidedeck/ui/tidy_name.dart';
 import 'package:sidedeck/automix/genre_drift.dart';
 import 'package:sidedeck/automix/genre_hold.dart';
@@ -321,6 +322,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   double _intensity = 0;
   int _scene = 0; // 0 any, 1 mainstream, 2 underground
   int _vocal = 0; // 0 any, 1 vocals, 2 instrumental
+  bool _anyStyle = false; // any genre that suits the mood and tempo
+  int _energy = -1; // the mood slider, 0 sleep to 100 epic; -1 any
   int _mood = 0; // 0 whatever, 1 sad .. 4 happy (by musical key)
   bool _genresOpen = false;
   bool _optionsOpen = false;
@@ -2181,6 +2184,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       final p = await SharedPreferences.getInstance();
       _vocal = p.getInt('simple_vocal') ?? 0;
       _mood = p.getInt('simple_mood') ?? 0;
+      _anyStyle = p.getBool('simple_anystyle') ?? false;
+      _energy = (p.getInt('simple_energy') ?? -1).clamp(-1, 100).toInt();
       _fetchOn = p.getBool('simple_fetch') ?? true;
       _intensity = (p.getInt('simple_intensity') ?? 0).clamp(0, 3).toDouble();
       _scene = (p.getInt('simple_scene') ?? 0).clamp(0, 2);
@@ -2301,6 +2306,32 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           if (!genres.contains(g)) genres.add(g);
         }
       }
+      // Any style: every genre that can be played at the wanted tempo. Bands
+      // stay out, as they are not mixed with electronic music.
+      if (_anyStyle) {
+        final want = !_bpmAny ? (_bpm.start, _bpm.end) : (_energy < 0 ? null : MoodScale.tempo(_energy, 115, 128));
+        final ranges = {
+          for (final grp in genreGroups)
+            for (final g in grp.$2) g.name: (g.min, g.max),
+        };
+        final fits = <String>[
+          for (final v in _vibes)
+            if (!v.bands)
+              for (final g in v.genres)
+                if (want == null || (ranges[g] != null && ranges[g]!.$2 >= want.$1 && ranges[g]!.$1 <= want.$2)) g,
+        ];
+        if (fits.isNotEmpty) {
+          genres
+            ..clear()
+            ..addAll(fits.toSet());
+        }
+      }
+      // Asleep means calm music, whatever genres are picked.
+      if (MoodScale.asleep(_energy)) {
+        genres
+          ..clear()
+          ..addAll(MoodScale.sleepGenres);
+      }
       af.vocal = _vocal;
       af.mood = _mood;
       widget.dj.moodMode = () => AutoFetch.instance.mood;
@@ -2309,12 +2340,15 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           for (final v in vibes)
             for (final t in (_vocalTypes[v.label] ?? _vocalDefault))
               if (_typesOn.contains('${v.label}|${t.$1}')) ...t.$2,
+        ...MoodScale.words(_energy),
       ];
       widget.dj.vocalMode = () => AutoFetch.instance.vocal;
       widget.dj.pickedGenres = () => AutoFetch.instance.djMode ? const <String>[] : AutoFetch.instance.genres;
       SharedPreferences.getInstance().then((p) {
         p.setInt('simple_vocal', _vocal);
         p.setInt('simple_mood', _mood);
+        p.setBool('simple_anystyle', _anyStyle);
+        p.setInt('simple_energy', _energy);
         p.setBool('simple_fetch', _fetchOn);
         p.setInt('simple_intensity', _intensity.round());
         p.setInt('simple_scene', _scene);
@@ -2329,7 +2363,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       af.genre = genres.first;
       af.pinned = true;
       af.mixKinds = false;
-      af.intensity = _intensity.round();
+      af.intensity = _energy < 0 ? _intensity.round() : MoodScale.intensity(_energy);
       af.scene = _scene;
       af.useYearRange = _decade != 0;
       if (_decade != 0) {
@@ -2351,6 +2385,10 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       if (!_bpmAny) {
         af.bpmMin = _bpm.start.roundToDouble();
         af.bpmMax = _bpm.end.roundToDouble();
+      } else if (_energy >= 0) {
+        final w = _anyStyle ? MoodScale.tempo(_energy, 115, 128) : MoodScale.tempo(_energy, hi > 0 ? lo : 0, hi);
+        af.bpmMin = w.$1.roundToDouble();
+        af.bpmMax = w.$2.roundToDouble();
       } else if (hi > 0) {
         af.bpmMin = lo;
         af.bpmMax = hi;
@@ -2378,6 +2416,19 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                   (af.djMode ? af.isRequested(t.path) : isPickedGenre(dj.genreOf?.call(t.path) ?? t.genre, genres)))
                 t.path,
           ];
+
+      // With a mood set, start with the tracks already at its tempo, if
+      // there are enough of them.
+      List<String> inMood() {
+        final all = paths();
+        if (_energy < 0) return all;
+        final bpms = {for (final t in widget.library.tracks) t.path: t.bpm};
+        final near = [
+          for (final p in all)
+            if ((bpms[p] ?? 0) <= 1 || (bpms[p]! >= af.bpmMin - 4 && bpms[p]! <= af.bpmMax + 4)) p,
+        ];
+        return near.length >= _firstTracks ? near : all;
+      }
 
       final req = _hasRequest;
       final reqArtist = _artist.text.trim(), reqTrack = _track.text.trim();
@@ -2421,7 +2472,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         dj.automixAllow(resume.path);
         if (await dj.loadFile(0, resume.path)) dj.seekTo(0, resume.resumeAt(dj.deck(0).duration));
       }
-      await dj.startAutomix(paths(),
+      await dj.startAutomix(inMood(),
           fadeSeconds: MixSettings.instance.fade,
           startOffsetSeconds: MixSettings.instance.offset,
           arc: MixSettings.instance.arc,
@@ -2435,7 +2486,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       }
       if (dj.automixOn) {
         unawaited(SetPlaylist.start(
-          SetPlaylist.nameFor([for (final v in vibes) v.label],
+          SetPlaylist.nameFor(_anyStyle ? const ['Any style'] : [for (final v in vibes) v.label],
               bpmLo: _bpmAny ? null : _bpm.start.round(),
               bpmHi: _bpmAny ? null : _bpm.end.round(),
               decade: _decade,
@@ -2448,7 +2499,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           () => dj.automixOn,
         ));
         unawaited(_suggestForSet(
-            SetPlaylist.nameFor([for (final v in vibes) v.label],
+            SetPlaylist.nameFor(_anyStyle ? const ['Any style'] : [for (final v in vibes) v.label],
                 bpmLo: _bpmAny ? null : _bpm.start.round(),
                 bpmHi: _bpmAny ? null : _bpm.end.round(),
                 decade: _decade,
@@ -3722,14 +3773,51 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
 
   String _optionsSummary() {
     final b = <String>[];
-    b.add(const ['Any mood', 'Sad', 'Moody', 'Bright', 'Happy'][_mood]);
+    b.add(const ['Happy or sad', 'Sad', 'Moody', 'Bright', 'Happy'][_mood]);
     if (_vocal != 0) b.add(_vocal == 1 ? 'Vocal' : 'Instrumental');
     if (!_bpmAny) b.add('${_bpm.start.round()}-${_bpm.end.round()} BPM');
     if (_decade != 0) b.add('${_decade}s');
-    if (_intensity.round() > 0) b.add(const ['', 'Medium', 'High', 'Peak'][_intensity.round()]);
+    if (_energy < 0 && _intensity.round() > 0) b.add(const ['', 'Medium', 'High', 'Peak'][_intensity.round()]);
     if (_scene != 0) b.add(_scene == 1 ? 'Mainstream' : 'Underground');
     if (!_fetchOn) b.add('No downloads');
     return b.join(' · ');
+  }
+
+  /// Sleep to epic, 0 to 100.
+  Widget _energyBox() {
+    final any = _energy < 0;
+    final at = any ? 50 : _energy;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+      decoration: ThemeSettings.instance.box(size: 50),
+      child: Column(children: [
+        Row(children: [
+          const Text('Mood', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          const Spacer(),
+          Text(any ? 'Any' : '${MoodScale.name(at)} · $at',
+              style: TextStyle(fontSize: 16, color: SideDeckTheme.accentA, fontWeight: FontWeight.w800)),
+          const SizedBox(width: 8),
+          ChoiceChip(label: const Text('Any'), selected: any, onSelected: _starting ? null : (v) => setState(() => _energy = v ? -1 : 50)),
+        ]),
+        Opacity(
+          opacity: any ? .45 : 1,
+          child: Slider(
+            value: at.toDouble(),
+            min: 0,
+            max: 100,
+            divisions: 100,
+            label: '${MoodScale.name(at)} $at',
+            onChanged: _starting ? null : (v) => setState(() => _energy = v.round()),
+          ),
+        ),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          for (final end in const ['SLEEP 0', '100 EPIC'])
+            Text(end, style: TextStyle(fontFamily: SideDeckTheme.label, fontWeight: FontWeight.w700, letterSpacing: 1.2, fontSize: 13, color: _dim)),
+        ]),
+        if (MoodScale.asleep(_energy))
+          Padding(padding: const EdgeInsets.only(top: 4), child: Text('Plays ambient and chill instead of your genres.', style: TextStyle(fontSize: 13, color: _dim))),
+      ]),
+    );
   }
 
   /// Happy to sad meter. The track's musical key decides: minor keys sound sad, major keys happy.
@@ -3740,7 +3828,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       padding: const EdgeInsets.only(top: 12, bottom: 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Text('Mood', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          const Text('Happy or sad', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           const Spacer(),
           Text(names[_mood], style: TextStyle(color: SideDeckTheme.accentA, fontWeight: FontWeight.w700)),
           const SizedBox(width: 8),
@@ -3873,6 +3961,8 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         const SizedBox(height: 10),
         const Text('What do you feel like?', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
+        _energyBox(),
+        const SizedBox(height: 10),
         if (widget.dj.automixOn) _miniPlayer(widget.dj),
         _pickUpButton(),
         ListenableBuilder(
@@ -3890,10 +3980,26 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                 ),
         ),
         _group('PLAY'),
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: ThemeSettings.instance.box(size: 50),
+          child: Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              title: const Text('Any style that fits', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              subtitle: Text('The mood and tempo choose the music', style: TextStyle(fontSize: 13, color: _dim)),
+              value: _anyStyle,
+              onChanged: _starting ? null : (v) => setState(() => _anyStyle = v),
+            ),
+          ),
+        ),
         _sectionLink(
           icon: Ph.equalizer,
           title: 'Genres',
-          summary: _picked.isEmpty
+          summary: _anyStyle
+              ? 'Any style is on, so these are not used'
+              : _picked.isEmpty
               ? 'None picked'
               : (_picked.length <= 2
                   ? _picked.map((i) => _vibes[i].label).join(', ')
