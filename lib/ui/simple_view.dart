@@ -3910,7 +3910,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
               valueListenable: _sheetSize,
               child: map,
               builder: (_, size, child) {
-                final high = math.max(box.maxHeight * (1 - math.min(size, _sheetStart)), 430.0);
+                final high = math.max(box.maxHeight * (1 - math.min(size, _sheetStart)), 390.0);
                 return Positioned(
                   left: 0,
                   right: 0,

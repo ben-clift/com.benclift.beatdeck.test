@@ -286,22 +286,13 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
     final t = ThemeSettings.instance;
     return Scaffold(
       backgroundColor: t.bg,
-      appBar: widget.embedded ? null : AppBar(backgroundColor: t.bg, title: const Text('Artist map'), actions: [
-        if (_centre.isNotEmpty)
-          TextButton(
-            onPressed: () => setState(() => _picking = !_picking),
-            child: Text(_picking ? 'Close' : 'Suggestions'),
-          ),
-      ]),
+      appBar: widget.embedded ? null : AppBar(backgroundColor: t.bg, title: const Text('Artist map')),
       body: SafeArea(
         child: Column(children: [
           if (widget.embedded)
             Row(children: [
               const SizedBox(width: 14),
               Text('ARTIST MAP', style: TextStyle(fontFamily: SideDeckTheme.label, fontWeight: FontWeight.w700, fontSize: 20, letterSpacing: 2.4, color: t.accentA)),
-              const Spacer(),
-              if (_centre.isNotEmpty)
-                TextButton(onPressed: () => setState(() => _picking = !_picking), child: Text(_picking ? 'Close' : 'Suggestions')),
             ]),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
@@ -320,15 +311,23 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
             ),
           ),
           // Map or tracks on the left, the year on the right: one line.
-          if (_centre.isNotEmpty && !_picking)
+          if (_centre.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
               child: Row(children: [
-                SegmentedButton<bool>(
+                // 0 the map, 1 their tracks, 2 choose by genre.
+                SegmentedButton<int>(
                   showSelectedIcon: false,
-                  segments: const [ButtonSegment(value: false, label: Text('Map')), ButtonSegment(value: true, label: Text('Tracks'))],
-                  selected: {_theirs},
-                  onSelectionChanged: (v) => _tab(v.first),
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('Map')),
+                    ButtonSegment(value: 1, label: Text('Tracks')),
+                    ButtonSegment(value: 2, label: Text('Genre')),
+                  ],
+                  selected: {_picking ? 2 : (_theirs ? 1 : 0)},
+                  onSelectionChanged: (v) {
+                    setState(() => _picking = v.first == 2);
+                    if (v.first != 2) _tab(v.first == 1);
+                  },
                 ),
                 const Spacer(),
                 DropdownButton<int>(
