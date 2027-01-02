@@ -85,6 +85,11 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        // The home screen widget's blend reaches the player through this.
+        val blend = MethodChannel(messenger, "beatdeck/blend")
+        BlendWidget.position = 4
+        BlendWidget.send = { level -> blend.invokeMethod("blend", level) }
+        BlendWidget.redraw(applicationContext)
         MethodChannel(messenger, "sidedeck/audio")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -248,6 +253,9 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        BlendWidget.send = null
+        BlendWidget.position = 4
+        BlendWidget.redraw(applicationContext)
         stopPreview()
         nowPlaying?.release()
         nowPlaying = null

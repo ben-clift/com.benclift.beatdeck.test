@@ -101,6 +101,7 @@ class DjController extends ChangeNotifier {
   static const int deckCount = 4;
   double xfader = 0.5;
   double master = 1.0;
+  double blend = 1.0; // the home screen widget's radio blend, on top of master
   bool externalMixer = false;
   String usbDeviceName = '';
   int usbDeviceId = 0;
@@ -3965,7 +3966,14 @@ class DjController extends ChangeNotifier {
 
   void setMaster(double v) {
     master = v;
-    _engine.setMaster(v);
+    _engine.setMaster(v * blend);
+    notifyListeners();
+  }
+
+  /// 0 is silent (the radio alone), 1 is the level you set.
+  void setBlend(double v) {
+    blend = v.clamp(0.0, 1.0);
+    _engine.setMaster(master * blend);
     notifyListeners();
   }
 

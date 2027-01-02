@@ -63,6 +63,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     LookController.instance.load();
     _dj = DjController();
+    const MethodChannel('beatdeck/blend').setMethodCallHandler((call) async {
+      if (call.method == 'blend') _dj.setBlend((call.arguments as num).toDouble());
+    });
     LinkSync.instance.attach(_dj);
     _library = LibraryController();
     SlskSetup.dj = _dj;
