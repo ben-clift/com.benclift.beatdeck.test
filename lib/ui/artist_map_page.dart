@@ -17,7 +17,10 @@ import 'package:sidedeck/ui/year_range.dart';
 /// Type an artist and see who is near them. Tap a name to move there; the
 /// button closes the page and returns the name in the middle.
 class ArtistMapPage extends StatefulWidget {
-  const ArtistMapPage({super.key, this.start = '', this.genres = const [], this.genre = '', this.year, this.library, this.embedded = false, this.onChosen, this.onCentre});
+  const ArtistMapPage({super.key, this.start = '', this.genres = const [], this.genre = '', this.year, this.library, this.embedded = false, this.onChosen, this.onCentre, this.onExpand});
+
+  /// Opens the front page's map over the whole screen, at the artist shown.
+  final ValueChanged<String>? onExpand;
 
   /// True when the map is the front page itself rather than a page over it.
   final bool embedded;
@@ -294,6 +297,17 @@ class _ArtistMapPageState extends State<ArtistMapPage> {
             Row(children: [
               const SizedBox(width: 14),
               Text('ARTIST MAP', style: TextStyle(fontFamily: SideDeckTheme.label, fontWeight: FontWeight.w700, fontSize: 20, letterSpacing: 2.4, color: t.accentA)),
+              const Spacer(),
+              if (widget.onExpand != null)
+                TextButton.icon(
+                  onPressed: () {
+                    _stop();
+                    setState(() => _playing = '');
+                    widget.onExpand!(_centre);
+                  },
+                  icon: const Icon(Icons.fullscreen),
+                  label: const Text('Full screen'),
+                ),
             ]),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),

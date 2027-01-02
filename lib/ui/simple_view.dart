@@ -1911,17 +1911,20 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
   }
 
   /// A map of similar artists; the one chosen there is searched like a DJ.
-  Future<void> _artistMap() async {
+  Future<void> _artistMap({String? at}) async {
     AppMode.hold(); // stays upright while typing
     final chosen = await Navigator.of(context).push(MaterialPageRoute<String>(builder: (_) => ArtistMapPage(
-              start: _djName.text.trim(),
+              start: at ?? _djName.text.trim(),
+              onCentre: (name) => _mapCentre = name,
               year: _djYear,
               library: widget.library,
               genres: [for (final i in _vibeOrder) (_vibes[i].label, _vibes[i].genres)],
               genre: _picked.isEmpty ? '' : _vibes[_picked.first].label,
             )));
     AppMode.release();
-    if (chosen == null || !mounted) return;
+    if (!mounted) return;
+    setState(() => _mapTurn++);
+    if (chosen == null) return;
     await _playLike(chosen);
   }
 
@@ -3880,13 +3883,14 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
 
   String _mapCentre = ''; // where the front page's map was left
   final _sheetSize = ValueNotifier<double>(_sheetStart);
-  static const _sheetStart = 0.36;
+  static const _sheetStart = 0.30;
+  int _mapTurn = 0; // bumped to redraw the front map where full screen left it
 
   /// The front page: the artist map, with everything else in a list that pulls
   /// up over it. Start stays put underneath.
   Widget _chooser() {
     final map = ArtistMapPage(
-      key: const ValueKey('front-map'),
+      key: ValueKey('front-map-$_mapTurn'),
       embedded: true,
       start: _mapCentre.isNotEmpty ? _mapCentre : _djName.text.trim(),
       year: _djYear,
@@ -3895,6 +3899,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
       genre: _picked.isEmpty ? '' : _vibes[_picked.first].label,
       onChosen: _playLike,
       onCentre: (name) => _mapCentre = name,
+      onExpand: (name) => _artistMap(at: name),
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
