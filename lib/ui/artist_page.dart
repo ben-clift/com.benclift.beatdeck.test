@@ -10,6 +10,7 @@ import 'package:sidedeck/state/library_controller.dart';
 import 'package:sidedeck/suggest/artist_map.dart';
 import 'package:sidedeck/suggest/artist_sets.dart';
 import 'package:sidedeck/suggest/auto_fetch.dart';
+import 'package:sidedeck/suggest/suggest_service.dart';
 import 'package:sidedeck/theme/theme_settings.dart';
 
 typedef _Track = ({String title, String by, String preview, String page});
