@@ -3775,8 +3775,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
               icon: Icon(dj.automixPaused ? Ph.playArrow : Ph.pause),
               onPressed: dj.automixPauseToggle,
             ),
-            const Icon(Ph.keyboardArrowUp),
-            const SizedBox(width: 4),
+            FilledButton(onPressed: () => setState(() => _showChooser = false), child: const Text('Booth')),
           ]),
         ),
       ),
@@ -3986,6 +3985,11 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           ]);
         }),
       ),
+      // Pinned, so the way into the booth is always on screen while music plays.
+      if (widget.dj.automixOn) ...[
+        const SizedBox(height: 8),
+        _miniPlayer(widget.dj),
+      ],
       const SizedBox(height: 10),
       SizedBox(
         height: 60,
@@ -4022,7 +4026,6 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
         const SizedBox(height: 10),
         _energyBox(),
         const SizedBox(height: 10),
-        if (widget.dj.automixOn) _miniPlayer(widget.dj),
         _pickUpButton(),
         ListenableBuilder(
           listenable: AutoFetch.instance,
