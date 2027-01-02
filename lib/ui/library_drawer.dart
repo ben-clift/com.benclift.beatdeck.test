@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:sidedeck/ui/tidy_name.dart';
 import 'package:sidedeck/theme/ph.dart';
 
 import 'package:flutter/material.dart';
@@ -896,7 +897,7 @@ Row(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t.title,
+                  Text(tidyName(t.title, artist: t.artist),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
@@ -952,7 +953,7 @@ Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+              Text(tidyName(t.title, artist: t.artist), maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               if (t.artist.isNotEmpty)
                 Text(t.artist, style: TextStyle(fontSize: 12, color: SideDeckTheme.muted)),
@@ -1243,7 +1244,7 @@ Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(tidyName(title, artist: artist), maxLines: 1, overflow: TextOverflow.ellipsis),
                 Row(
                   children: [
                     if (_trackArtist(artist, status: status) != null)

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:sidedeck/ui/tidy_name.dart';
 import 'package:sidedeck/theme/ph.dart';
 
 import 'package:flutter/material.dart';
@@ -33,9 +34,9 @@ class _PlaylistsPanelState extends State<PlaylistsPanel> {
 
   String _titleFor(String path) {
     for (final t in widget.library.tracks) {
-      if (t.path == path) return t.title;
+      if (t.path == path) return tidyName(t.title, artist: t.artist);
     }
-    return p.basenameWithoutExtension(path);
+    return tidyName(p.basenameWithoutExtension(path));
   }
 
   String _artistFor(String path) {

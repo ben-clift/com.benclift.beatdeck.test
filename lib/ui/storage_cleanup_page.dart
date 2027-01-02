@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:sidedeck/ui/tidy_name.dart';
 import 'package:sidedeck/soulseek/slsk_setup.dart';
 import 'package:sidedeck/state/library_controller.dart';
 import 'package:sidedeck/state/legends.dart';
@@ -167,7 +168,7 @@ class _StorageCleanupPageState extends State<StorageCleanupPage> {
                             _off.add(it.track.path);
                           }
                         }),
-                        title: Text(it.track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        title: Text(tidyName(it.track.title, artist: it.track.artist), maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: Text('${it.reason}  ·  ${_mb(it.bytes)}'),
                       );
                     },

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:sidedeck/ui/tidy_name.dart';
 import 'package:sidedeck/automix/genre_drift.dart';
 import 'package:sidedeck/automix/genre_hold.dart';
 import 'package:sidedeck/theme/ph.dart';
@@ -545,7 +546,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     final pick = await showDialog<String>(
       context: context,
       builder: (dc) => SimpleDialog(
-        title: Text(nm.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+        title: Text(tidyName(nm.title, artist: nm.artist), maxLines: 2, overflow: TextOverflow.ellipsis),
         children: [
           if (!playing) SimpleDialogOption(onPressed: () => Navigator.pop(dc, 'blend'), child: const Text('Play next, then blend it in by hand')),
           if (!playing) SimpleDialogOption(onPressed: () => Navigator.pop(dc, 'now'), child: const Text('Play next and blend now')),
@@ -874,7 +875,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
     final p = _last;
     if (p == null || widget.dj.automixOn || !File(p.path).existsSync()) return const SizedBox.shrink();
     final found = widget.library.tracks.where((t) => t.path == p.path);
-    final name = found.isEmpty ? p.path.split('/').last : found.first.title;
+    final name = tidyName(found.isEmpty ? p.path.split('/').last : found.first.title);
     final at = '${p.position ~/ 60}:${(p.position.toInt() % 60).toString().padLeft(2, '0')}';
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -3018,7 +3019,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                                     ),
                                   ])
                                 : (inList && !now ? Text('${dj.playlist!.indexOf(t.path) + 1}', style: TextStyle(fontFamily: SideDeckTheme.mono, color: _dim)) : null),
-                            title: Text((AutoFetch.instance.isStyle(t.path) ? 'MS  ' : '') + t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            title: Text((AutoFetch.instance.isStyle(t.path) ? 'MS  ' : '') + tidyName(t.title, artist: t.artist), maxLines: 1, overflow: TextOverflow.ellipsis),
                             subtitle: sub.isEmpty ? null : Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis),
                             onTap: () {
                               Navigator.pop(ctx);
@@ -3165,7 +3166,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
           for (final t in near.take(5))
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, t.path),
-              child: Text('${t.artist.isEmpty ? '' : '${t.artist} - '}${t.title}  ·  ${(t.bpm ?? 0).round()} BPM',
+              child: Text('${t.artist.isEmpty ? '' : '${t.artist} - '}${tidyName(t.title, artist: t.artist)}  ·  ${(t.bpm ?? 0).round()} BPM',
                   maxLines: 2, overflow: TextOverflow.ellipsis),
             ),
           SimpleDialogOption(
@@ -3304,7 +3305,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
                               if (t.bpm > 0) '${t.bpm} BPM',
                             ].join('  ·  ');
                             return ListTile(
-                              title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              title: Text(tidyName(t.title, artist: t.artist), maxLines: 1, overflow: TextOverflow.ellipsis),
                               subtitle: sub.isEmpty ? null : Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis),
                               leading: const Icon(Ph.playArrow),
                               trailing: IconButton(
@@ -3623,7 +3624,7 @@ class _SimpleViewState extends State<SimpleView> with WidgetsBindingObserver {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('NOW PLAYING', style: TextStyle(fontSize: 10, letterSpacing: 1.2, color: _dim)),
-                Text(d.loaded ? d.title : '…', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(d.loaded ? tidyName(d.title, artist: d.artist) : '…', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
               ]),
             ),
             IconButton(
@@ -4235,7 +4236,7 @@ Container(
                 Icon(Ph.equalizer, color: _green),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(d.loaded ? ((d.path != null && AutoFetch.instance.isStyle(d.path!)) ? 'MS  ${d.title}' : d.title) : '…',
+                  child: Text(d.loaded ? ((d.path != null && AutoFetch.instance.isStyle(d.path!)) ? 'MS  ${tidyName(d.title, artist: d.artist)}' : tidyName(d.title, artist: d.artist)) : '…',
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _green, fontSize: 16, fontWeight: FontWeight.w700)),
                 ),
               ]),
@@ -4289,7 +4290,7 @@ Container(
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text((AutoFetch.instance.isStyle(upcoming[i]) ? 'MS  ' : '') + _nameOf(upcoming[i]).title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
+                            Text((AutoFetch.instance.isStyle(upcoming[i]) ? 'MS  ' : '') + tidyName(_nameOf(upcoming[i]).title, artist: _nameOf(upcoming[i]).artist), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
                             if (_nameOf(upcoming[i]).artist.isNotEmpty)
                               Text(_nameOf(upcoming[i]).artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _dim, fontSize: 13)),
                             if (dj.queueInfo(upcoming[i]).isNotEmpty)
@@ -4470,7 +4471,7 @@ Container(
     ]);
     final tune = _orb(Ph.tune, () => _sheet('Visuals', const _VisualsBox()), tip: 'Visuals settings', size: 40);
     final title = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(d.loaded ? d.title : '…', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+      Text(d.loaded ? tidyName(d.title, artist: d.artist) : '…', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       if (d.artist.isNotEmpty) Text(d.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: _dim)),
       Text('${_mmss(d.position)} / ${_mmss(d.duration)}', style: TextStyle(fontSize: 12, color: _dim)),
     ]);
@@ -4499,7 +4500,7 @@ Container(
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Expanded(
                     child: Text(
-                      d.loaded ? (d.artist.isNotEmpty ? '${d.artist} - ${d.title}' : d.title) : '…',
+                      d.loaded ? (d.artist.isNotEmpty ? '${d.artist} - ${tidyName(d.title, artist: d.artist)}' : tidyName(d.title)) : '…',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -5163,7 +5164,7 @@ class _StyleBoxState extends State<_StyleBox> {
               contentPadding: EdgeInsets.zero,
               value: !st.excluded.contains(t.key),
               onChanged: (v) => _chg(() => v == true ? st.excluded.remove(t.key) : st.excluded.add(t.key)),
-              title: Text('${t.artist.isEmpty ? '' : '${t.artist} - '}${t.title}', maxLines: 1, overflow: TextOverflow.ellipsis),
+              title: Text('${t.artist.isEmpty ? '' : '${t.artist} - '}${tidyName(t.title, artist: t.artist)}', maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle: Text([if (t.genre.isNotEmpty) t.genre, if (t.bpm > 0) '${t.bpm} BPM'].join('  ·  ')),
             ),
         ]),
